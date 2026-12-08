@@ -126,35 +126,54 @@ static void load_settings(void){
 
 /* ---------- per-frame state ---------- */
 static gb_state G; static void *s_car; static int s_took_over, s_enabled=1, s_f7_was, s_active;
-static float s_ref_steer=-2; static DWORD g_next_search, g_next_ffb, d_next;
+static float s_ref_steer=-2; static DWORD g_next_search, d_next;
+static volatile float g_ffb_target; static volatile HWND g_ffb_hwnd; static volatile long g_ffb_want;
 static volatile DWORD g_drive_ms, g_frame_ms; static volatile long g_lock_act, g_was_in_car;
 /* the game thread (driving) and the background thread (on foot) both read the wheel and its buttons:
    never at the same time */
 static void lock_act(void){ while(InterlockedCompareExchange(&g_lock_act,1,0)!=0) Sleep(0); }
 static int trylock_act(void){ return InterlockedCompareExchange(&g_lock_act,1,0)==0; }
-static void unlock_act(void){ InterlockedExchange(&g_lock_act,0); } static char g_ffb_status[300]; static int s_btn_up=2, s_btn_down=1;
+static void unlock_act(void){ InterlockedExchange(&g_lock_act,0); } static int s_btn_up=2, s_btn_down=1;
 static double now_s(void){ long long c; QueryPerformanceCounter(&c); return (double)c/(double)g_qpf; }
 
 static void stop_driving(void){
-    if(s_car){ act_release(s_car); ffb_set(0); }
+    if(s_car){ act_release(s_car); g_ffb_target=0; }
     s_car=0; s_active=0;
 }
-/* Starting force feedback scans the controllers, which can take a noticeable moment: never do it often.
-   Tries at 0 s, 5 s, 30 s and 2 min; after that it stays off until the game restarts (said in the log). */
-static int g_ffb_tries;
-static void ffb_start_if_needed(void){
+/* ---------- force feedback thread ----------
+   All DirectInput force feedback work runs here, never on the game's thread:
+   - the wheel maker's force feedback driver may need COM, which old games never initialise on their thread;
+   - a slow driver call can then never make the game stutter.
+   The game thread only hands over the wanted force (g_ffb_target) and the game's window (g_ffb_hwnd).
+   Start tries at 0 s, 5 s, 30 s and 2 min, then it stays off for the session (said in the log). */
+static DWORD WINAPI ffb_thread(void *arg){
     static const DWORD wait_ms[]={5000,30000,120000};
-    DWORD now=GetTickCount(); HWND h; DWORD pid=0; char st[300];
-    if(!C.ffb_on||ffb_ready()||g_ffb_tries>3||now<g_next_ffb) return;
-    h=GetForegroundWindow(); if(h) GetWindowThreadProcessId(h,&pid);
-    if(!h||pid!=GetCurrentProcessId()){ g_next_ffb=now+1000; return; }   /* DirectInput needs the game's window in front */
-    if(ffb_init(W.vid,W.pid,h,st,sizeof st)){ wm_log("Force feedback running",0); return; }
-    wm_log("Force feedback not started: ",st);
-    if(g_ffb_tries<3) g_next_ffb=now+wait_ms[g_ffb_tries];
-    else wm_log("Force feedback stays off for this session (gave up after 4 tries). Steering works without it.",0);
-    g_ffb_tries++;
-    u_cpy(g_ffb_status,sizeof g_ffb_status,st);
+    DWORD next=0; int tries=0; long com; char st[300];
+    (void)arg;
+    com=CoInitializeEx(0,0 /*COINIT_MULTITHREADED*/);
+    wm_logh("Force feedback thread started (COM init ",(unsigned)com,")");
+    for(;;){ DWORD now; Sleep(4); now=GetTickCount();
+        if(!ffb_ready()){
+            HWND h=g_ffb_hwnd, fg;
+            if(!g_ffb_want||tries>3||now<next||!h) continue;
+            fg=GetForegroundWindow(); if(fg!=h){ next=now+1000; continue; }   /* DirectInput needs the game's window in front */
+            if(ffb_init(W.vid,W.pid,h,st,sizeof st)){ wm_log("Force feedback running: ",st); continue; }
+            wm_log("Force feedback not started: ",st);
+            if(tries<3) next=now+wait_ms[tries];
+            else wm_log("Force feedback stays off for this session (gave up after 4 tries). Steering works without it.",0);
+            tries++; continue;
+        }
+        /* the game stopped sending (pause menu, loading, alt-tab, out of the car): no force */
+        ffb_set(now-g_drive_ms>300?0:g_ffb_target);
+    }
+    return 0;
 }
+static void ffb_hand_over(float f){
+    HWND h=GetForegroundWindow(); DWORD pid=0;
+    if(h){ GetWindowThreadProcessId(h,&pid); if(pid==GetCurrentProcessId()) g_ffb_hwnd=h; }
+    g_ffb_target=f; g_drive_ms=GetTickCount(); g_ffb_want=1;
+}
+
 static void drive_log(const wm_in *in, const wm_out *o, float t_, float b_, float c_, float speed){
     char l[600], n[16]; HANDLE h; DWORD w, now=GetTickCount(); char p[700];
     if(!C.debug_log||now<d_next) return; d_next=now+500;
@@ -228,7 +247,7 @@ static void wm_frame_locked(const wm_in *in0, wm_out *o){
     if(!s_took_over){
         if(!C.takeover_on_move) s_took_over=1;
         else { if(s_ref_steer<-1.5f) s_ref_steer=inS; if(fabsf_(inS-s_ref_steer)>0.05f||inT>0.1f||inB>0.1f) s_took_over=1; }
-        if(!s_took_over){ ffb_set(0); return; }
+        if(!s_took_over){ g_ffb_target=0; return; }
         { static int said; if(!said){ wm_log("Wheel took over the vehicle - driving with the wheel",0); said=1; } }
     }
     s_active=1;
@@ -251,13 +270,11 @@ static void wm_frame_locked(const wm_in *in0, wm_out *o){
     o->gas=g.gas; o->brake=g.brake; o->handbrake=inH;
     o->sequential=GC.sequential; o->gear=G.sel; o->clutch=g.clutch; o->free_rev=g.free_rev;
 
-    if(C.ffb_on){
-        ffb_start_if_needed();
-        if(ffb_ready()){ float f;
-            st.x=in_steer_raw(&IC); st.lockfrac=minf(1,lockdeg/half); st.steer_rad=-o->steer_rad; st.lock_rad=lock;
-            st.lockdeg_wheel=lockdeg; st.peak_slip=in.peak_slip; st.front_grip=in.front_grip;
-            f=fm_force(&FC,&m,&st,in.t,&parts);
-            ffb_set(f); ffb_log(&parts,&m); g_drive_ms=GetTickCount(); }
+    if(C.ffb_on){ float f;
+        st.x=in_steer_raw(&IC); st.lockfrac=minf(1,lockdeg/half); st.steer_rad=-o->steer_rad; st.lock_rad=lock;
+        st.lockdeg_wheel=lockdeg; st.peak_slip=in.peak_slip; st.front_grip=in.front_grip;
+        f=fm_force(&FC,&m,&st,in.t,&parts);
+        ffb_hand_over(f); ffb_log(&parts,&m);
     }
     drive_log(&in,o,inT,inB,inC,m.valid?m.speed:0);
 }
@@ -288,13 +305,11 @@ static void redirect_dinput_import(void){
 
 /* zero the force when the game stops calling us (pause menu, loading, alt-tab, ...) */
 /* Background thread, every 20 ms:
-   - zero the force when the game stops calling us (pause menu, loading, alt-tab, ...)
    - when the player is NOT in a car: let go of keys held from the car (left the car with a button down),
      find the wheel, and make its key buttons and WheelOnOff/F7 work on foot too. */
 static DWORD WINAPI watchdog(void *arg){
     (void)arg;
     for(;;){ DWORD now; Sleep(20); now=GetTickCount();
-        if(ffb_ready()&&now-g_drive_ms>300&&ffb_last_force()!=0) ffb_set(0);
         if(now-g_frame_ms<=300||!trylock_act()) continue;
         if(now-g_frame_ms>300){
             if(g_was_in_car){ g_was_in_car=0; act_release(0); s_car=0; }
@@ -322,7 +337,7 @@ const char *wm_dir(void){ return g_dir; }
 int wm_proxy_mode(void){ return g_proxy; }
 void wm_late_install(void){
     if(InterlockedCompareExchange(&g_installed,1,0)!=0) return;
-    if(game_install()){ wm_log("Hooks installed. The wheel is looked for once the game is running.",0); g_frame_ms=GetTickCount()-1000; CreateThread(0,0,watchdog,0,0,0); }
+    if(game_install()){ wm_log("Hooks installed. The wheel is looked for once the game is running.",0); g_frame_ms=GetTickCount()-1000; CreateThread(0,0,watchdog,0,0,0); if(C.ffb_on) CreateThread(0,0,ffb_thread,0,0,0); }
     else wm_log("Mod stays off for this exe (see above).",0);
 }
 static DWORD WINAPI proxy_check(void *a){
