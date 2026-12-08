@@ -2,7 +2,8 @@ WheelModIII - steering wheel, pedals and force feedback for GTA III (PC 1.0)
 ===========================================================================
 
 INSTALL
-1. Copy WheelModIII.dll and WheelModIII-Patcher.exe into the GTA III folder (next to gta3.exe).
+1. Copy WheelModIII.dll, WheelModFFB.exe and WheelModIII-Patcher.exe into the GTA III folder (next to gta3.exe).
+   WheelModFFB.exe runs the force feedback in the background while you play and closes with the game.
 2. Double-click WheelModIII-Patcher.exe and press Enter when it is done.
    - Disc version (SafeDisc): the exe is NOT changed. The mod goes in as dinput8.dll.
    - Other 1.0 exe: the mod is added to gta3.exe; the original is kept as gta3.exe.wmbak.

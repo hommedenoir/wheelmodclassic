@@ -10,6 +10,7 @@
 #include "forcemodel.h"
 #include "ffb.h"
 #include "devpolicy.h"
+#include "ffbshare.h"
 int wm_scan_devices(void);   /* proxy.c */
 static dp_list g_devs;      /* controllers Windows reported, with their type */
 
@@ -59,7 +60,7 @@ static const char *INI_TOP =
 "DebugLog=0   ; 1 = log pedals, gears and the car twice a second (for testing)\r\n"
 "FfbLog=0   ; 1 = log every part of the force 25 times a second (for testing)\r\n"
 "\r\n[ForceFeedback]\r\n"
-"FfbEnabled=1\r\nFfbGain=0.4\r\nFfbInvert=0   ; 1 if the wheel pushes AWAY from the centre\r\n"
+"FfbEnabled=1\r\nFfbHelper=1   ; 1 = force feedback runs in WheelModFFB.exe (needed for old games), 0 = inside the game\r\nFfbGain=0.4\r\nFfbInvert=0   ; 1 if the wheel pushes AWAY from the centre\r\n"
 "SpringMin=0.2\r\nSpringMax=0.7\r\nSpringFullSpeed=30\r\nDamperMax=0.8\r\nDamperMin=0.18\r\nDamperFadeSpeed=15\r\n"
 "SoftLockStrength=1\r\nSatGain=0.8\r\nSatDamping=0.6\r\nSatWheelDeg=45\r\nSatFullSpeed=12\r\nSatPeakDeg=0\r\n"
 "DetailGain=0.4\r\nCollisionGain=0.8\r\nCollisionG=3\r\nAirMakesLight=1\r\n"
@@ -141,18 +142,49 @@ static void stop_driving(void){
     s_car=0; s_active=0;
 }
 /* ---------- force feedback thread ----------
-   All DirectInput force feedback work runs here, never on the game's thread:
-   - the wheel maker's force feedback driver may need COM, which old games never initialise on their thread;
-   - a slow driver call can then never make the game stutter.
-   The game thread only hands over the wanted force (g_ffb_target) and the game's window (g_ffb_hwnd).
-   Start tries at 0 s, 5 s, 30 s and 2 min, then it stays off for the session (said in the log). */
+   Two ways, chosen by FfbHelper in the ini:
+   1 (default): the helper program WheelModFFB.exe (next to this DLL) owns the wheel's force feedback in its
+      own clean process. Old games run with Windows compatibility fixes that can stop wheel drivers from
+      creating force effects inside the game (GTA III: AcLayers). We only write the wanted force into shared
+      memory; the helper quits when the game closes.
+   0: force feedback inside the game process (as in WheelModCE for GTA IV), on this thread with COM on.
+   The game thread only hands over the wanted force (g_ffb_target) and the game's window (g_ffb_hwnd). */
+static wm_ffbshare *g_share;
+static int start_helper(void){
+    char name[64], t[12], exe[700], cmd[800]; HANDLE map; unsigned si[17]; unsigned pi[4]; int i; char layer[300];
+    u_cpy(name,sizeof name,"Local\\WheelModFFB_"); u_dec(t,GetCurrentProcessId()); u_cat(name,sizeof name,t);
+    map=CreateFileMappingA(INVALID_HANDLE_VALUE,0,0x04 /*PAGE_READWRITE*/,0,sizeof(wm_ffbshare),name);
+    if(!map){ wm_log("Force feedback helper: could not create shared memory",0); return 0; }
+    g_share=(wm_ffbshare*)MapViewOfFile(map,0xF001F,0,0,0);
+    if(!g_share){ wm_log("Force feedback helper: could not map shared memory",0); return 0; }
+    g_share->force=0; g_share->active=0; g_share->quit=0; g_share->status=0; g_share->seq=0; g_share->msg[0]=0; g_share->magic=WM_FFBSHARE_MAGIC;
+    u_cpy(exe,sizeof exe,g_dir); u_cat(exe,sizeof exe,"WheelModFFB.exe");
+    if(!u_exists(exe)){ wm_log("Force feedback helper missing: ",exe); return 0; }
+    /* start it WITHOUT the game's compatibility layer: it is inherited through this variable */
+    if(GetEnvironmentVariableA("__COMPAT_LAYER",layer,sizeof layer)){ wm_log("Game runs with compatibility layer: ",layer); SetEnvironmentVariableA("__COMPAT_LAYER",0); }
+    u_cpy(cmd,sizeof cmd,"\""); u_cat(cmd,sizeof cmd,exe); u_cat(cmd,sizeof cmd,"\" ");
+    u_dec(t,GetCurrentProcessId()); u_cat(cmd,sizeof cmd,t); u_cat(cmd,sizeof cmd," ");
+    u_hex(t,W.vid,4); u_cat(cmd,sizeof cmd,t); u_cat(cmd,sizeof cmd," "); u_hex(t,W.pid,4); u_cat(cmd,sizeof cmd,t);
+    for(i=0;i<17;i++) si[i]=0; si[0]=68; pi[0]=pi[1]=pi[2]=pi[3]=0;
+    if(!CreateProcessA(exe,cmd,0,0,0,0x08000000 /*CREATE_NO_WINDOW*/,0,g_dir,si,pi)){ wm_log("Force feedback helper could not be started",0); return 0; }
+    CloseHandle((HANDLE)(long)pi[0]); CloseHandle((HANDLE)(long)pi[1]);
+    wm_log("Force feedback helper started",0);
+    return 1;
+}
 static DWORD WINAPI ffb_thread(void *arg){
     static const DWORD wait_ms[]={5000,30000,120000};
-    DWORD next=0; int tries=0; long com; char st[300];
+    DWORD next=0; int tries=0, helper=wm_ini_int("ForceFeedback","FfbHelper",1), started=0; long com, seen=0; char st[300];
     (void)arg;
     com=CoInitializeEx(0,0 /*COINIT_MULTITHREADED*/);
-    wm_logh("Force feedback thread started (COM init ",(unsigned)com,")");
+    wm_logh("Force feedback thread started (COM init ",(unsigned)com,helper?", using the helper program)":", inside the game)");
     for(;;){ DWORD now; Sleep(4); now=GetTickCount();
+        if(helper){
+            if(!g_ffb_want||W.id<0) continue;
+            if(!started){ started=1; if(!start_helper()){ wm_log("Falling back to force feedback inside the game",0); helper=0; } continue; }
+            g_share->force=g_ffb_target; g_share->active=now-g_drive_ms<=300;
+            if(g_share->seq!=seen){ char m[260]; seen=g_share->seq; u_cpy(m,sizeof m,(const char*)g_share->msg); wm_log("Force feedback: ",m); }
+            continue;
+        }
         if(!ffb_ready()){
             HWND h=g_ffb_hwnd, fg;
             if(!g_ffb_want||tries>3||now<next||!h) continue;

@@ -38,3 +38,11 @@ GetProcAddress@8
 GetSystemDirectoryA@8
 GetCurrentThreadId@0
 GetVersion@0
+CreateFileMappingA@24
+OpenFileMappingA@12
+MapViewOfFile@20
+CreateProcessA@40
+OpenProcess@12
+WaitForSingleObject@8
+SetEnvironmentVariableA@8
+GetEnvironmentVariableA@12

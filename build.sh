@@ -23,5 +23,8 @@ if [ -n "$GAME" ]; then
     /export:DllRegisterServer=_DllRegisterServer@0 /export:DllUnregisterServer=_DllUnregisterServer@0 /export:GetdfDIJoystick=_GetdfDIJoystick@0 \
     /out:$B/$NAME.dll $OBJS $O/kernel32.lib $O/winmm.lib $O/user32.lib $O/ole32.lib
 fi
+# force feedback helper (same for every game)
+clang $T -Icore -c core/ffbhelper.c -o $O/ffbhelper.o
+lld-link /nologo /subsystem:windows /entry:start /nodefaultlib /safeseh:no /out:$B/WheelModFFB.exe $O/ffbhelper.o $O/core_ffb.c.o $O/core_crt.c.o $O/kernel32.lib $O/user32.lib $O/ole32.lib
 rm -f $B/*.lib $B/*.exp
 echo "Build OK: $(ls $B)"
