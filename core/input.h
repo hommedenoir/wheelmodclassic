@@ -3,6 +3,7 @@
    Xbox pads (Microsoft) are never picked automatically so a controller keeps working for walking. */
 #ifndef WM_INPUT_H
 #define WM_INPUT_H
+#include "devpolicy.h"
 typedef struct {
     unsigned vid, pid; int autodetect;
     int ax_steer, ax_thr, ax_brake, ax_clutch, ax_hand;      /* 0..5 = X Y Z R U V, -1 = none */
@@ -14,7 +15,7 @@ typedef struct {
 typedef struct { int id; unsigned vid, pid; unsigned mn[6], mx[6], ax[6], buttons, pov; int is_t248; } in_dev;
 extern in_dev W;
 
-int   in_find(const in_cfg *c, char *logline, unsigned cap);  /* 1 = found; logline says which */
+int   in_find(const in_cfg *c, const dp_list *devs, char *logline, unsigned cap);  /* 1 = found; logline says which */
 int   in_poll(void);                                          /* 0 = gone */
 float in_axis01(int i);
 int   in_button(int n);                                       /* 1..32 */

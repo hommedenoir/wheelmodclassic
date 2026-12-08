@@ -9,18 +9,15 @@ static const unsigned short MAKERS[]={0x044F,0x046D,0x0EB7,0x346E,0x16D0,0x0483,
 int in_is_wheel_maker(unsigned vid){ int k; for(k=0;k<(int)(sizeof MAKERS/2);k++) if(vid==MAKERS[k]) return 1; return 0; }
 static unsigned rdu(const unsigned char*p){ return *(const unsigned*)p; }
 
-int in_find(const in_cfg *c, char *l, unsigned cap){
+int in_find(const in_cfg *c, const dp_list *devs, char *l, unsigned cap){
     unsigned n=joyGetNumDevs(), id; int best=-1, bestscore=0, k; unsigned char caps[728], bc[728];
     if(n>16) n=16;
     for(id=0;id<n;id++){
         unsigned short mid, pid; int score;
         if(joyGetDevCapsW(id,caps,sizeof caps)!=0) continue;
         mid=*(unsigned short*)caps; pid=*(unsigned short*)(caps+2);
-        if(mid==c->vid&&pid==c->pid){ best=(int)id; for(k=0;k<728;k++) bc[k]=caps[k]; bestscore=99; break; }
-        if(!c->autodetect||mid==0x045E) continue;
-        score=0; for(k=0;k<(int)(sizeof MAKERS/2);k++) if(mid==MAKERS[k]) score=2;
-        if(!score&&rdu(caps+136)>=3&&rdu(caps+92)>=6) score=1;      /* 3+ axes and 6+ buttons */
-        if(score>bestscore){ bestscore=score; best=(int)id; for(k=0;k<728;k++) bc[k]=caps[k]; }
+        score=dp_pick_score(devs,mid,pid,c->autodetect,c->vid,c->pid,in_is_wheel_maker(mid));
+        if(score>bestscore){ bestscore=score; best=(int)id; for(k=0;k<728;k++) bc[k]=caps[k]; if(score==99) break; }
     }
     if(best<0) return 0;
     W.id=best; W.vid=*(unsigned short*)bc; W.pid=*(unsigned short*)(bc+2);
@@ -29,7 +26,7 @@ int in_find(const in_cfg *c, char *l, unsigned cap){
     W.mn[3]=rdu(bc+104); W.mx[3]=rdu(bc+108); W.mn[4]=rdu(bc+112); W.mx[4]=rdu(bc+116); W.mn[5]=rdu(bc+120); W.mx[5]=rdu(bc+124);
     { char t[12]; l[0]=0; u_cat(l,cap,"Wheel found: VID "); u_hex(t,W.vid,4); u_cat(l,cap,t);
       u_cat(l,cap," PID "); u_hex(t,W.pid,4); u_cat(l,cap,t);
-      u_cat(l,cap,bestscore==99?" (the one in the ini)":" (picked automatically)"); }
+      u_cat(l,cap,bestscore==99?" (the one in the ini)":(bestscore==3?" (reports itself as a wheel)":" (known wheel brand)")); }
     return 1;
 }
 int in_poll(void){

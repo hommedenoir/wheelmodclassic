@@ -5,6 +5,7 @@
 #include <math.h>
 #include "../core/gearbox.h"
 #include "../core/forcemodel.h"
+#include "../core/devpolicy.h"
 #define WM_DLL_NAME "WheelModSA.dll"
 #include "../core/pepatch.h"
 static int fails;
@@ -70,5 +71,22 @@ static void patcher(const char *exe){
       CHECK(wm_patch(sd,n,o3,&o3n,m,sizeof m)==WM_ERR,"SafeDisc exe is never edited");
       memcpy(sd+sec+40,".securom",8); CHECK(wm_protection(sd,n)==2,"SecuROM exe recognised"); }
 }
-int main(int c,char**v){ gearbox(); force(); patcher(c>1?v[1]:"bin/linktest/WheelModLinkTest-Patcher.exe");
+static void devices(void){
+    dp_list l={0}; unsigned T248V=0x044F,T248P=0xB696, NACV=0x146B,NACP=0x0D01, LOGV=0x046D,F310P=0xC216, G29P=0xC24F, XV=0x045E,XP=0x028E;
+    /* what Windows reports: T248 = wheel, Nacon pad, Logitech F310 pad, Xbox pad */
+    dp_note(&l,T248V,T248P,0x0116); dp_note(&l,NACV,NACP,0x0115); dp_note(&l,LOGV,F310P,0x0115); dp_note(&l,XV,XP,0x0115);
+    CHECK(dp_pick_score(&l,T248V,T248P,1,T248V,T248P,1)==99,"T248 named in the ini is picked");
+    CHECK(dp_pick_score(&l,T248V,T248P,1,0,0,1)==3,"T248 not in the ini: picked because it reports as a wheel");
+    CHECK(dp_pick_score(&l,NACV,NACP,1,T248V,T248P,0)==0,"Nacon gamepad is never picked");
+    CHECK(dp_pick_score(&l,LOGV,F310P,1,T248V,T248P,1)==0,"Logitech gamepad is never picked, despite the wheel brand");
+    CHECK(dp_pick_score(&l,XV,XP,1,T248V,T248P,0)==0,"Xbox pad is never picked");
+    CHECK(dp_hide(1,0x0116,T248V,T248P,T248V,T248P,0,0,0)==1,"T248 hidden from the game");
+    CHECK(dp_hide(1,0x0115,NACV,NACP,T248V,T248P,1,T248V,T248P)==0,"Nacon stays visible to the game");
+    CHECK(dp_hide(1,0x0115,LOGV,F310P,T248V,T248P,1,T248V,T248P)==0,"Logitech gamepad stays visible to the game");
+    CHECK(dp_hide(1,0x0115,XV,XP,T248V,T248P,1,T248V,T248P)==0,"Xbox pad stays visible to the game");
+    CHECK(dp_hide(1,0x0116,LOGV,G29P,T248V,T248P,1,T248V,T248P)==1,"a second wheel (G29) is hidden too");
+    CHECK(dp_hide(0,0x0116,T248V,T248P,T248V,T248P,1,T248V,T248P)==0,"HideWheelFromGame=0 hides nothing");
+    { dp_list e={0}; CHECK(dp_pick_score(&e,LOGV,G29P,1,T248V,T248P,1)==2,"no type information at all: brand fallback still finds a wheel"); }
+}
+int main(int c,char**v){ gearbox(); force(); devices(); patcher(c>1?v[1]:"bin/linktest/WheelModLinkTest-Patcher.exe");
     printf(fails?"\n%d FAILED\n":"\nall passed\n",fails); return fails!=0; }

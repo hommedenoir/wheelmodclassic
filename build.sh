@@ -12,7 +12,7 @@ if [ "$G" = linktest ]; then GD=games/sa; GAME="tests/stub_game.c games/sa/info.
 else GD=games/$G; GAME="$GD/game.c $GD/info.c"; NAME=$(sed -n 's/.*WM_DLL_NAME "\(.*\)\.dll".*/\1/p' $GD/patcher_cfg.h)
   [ -f $GD/game.c ] || { echo "No game layer yet for $G (games/$G/game.c) - building only the patcher"; GAME=; }; fi
 OBJS=
-for f in core/mod.c core/input.c core/actions.c core/gearbox.c core/forcemodel.c core/ffb.c core/proxy.c core/crt.c $GAME; do
+for f in core/mod.c core/input.c core/actions.c core/gearbox.c core/forcemodel.c core/ffb.c core/devpolicy.c core/proxy.c core/crt.c $GAME; do
   o=$O/$(echo $f | tr / _).o; clang $T -I$GD -Icore -c $f -o $o; OBJS="$OBJS $o"; done
 clang $T -I$GD -Icore -include $GD/patcher_cfg.h -c core/pepatch.c -o $O/pepatch.o
 clang $T -I$GD -Icore -c core/patcher.c -o $O/patcher.o

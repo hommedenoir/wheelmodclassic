@@ -45,7 +45,8 @@ long WINAPI wm_real_DirectInput8Create(void *inst, DWORD ver, const GUID *iid, v
    camera. We wrap IDirectInput8::EnumDevices (vtable slot 4) of the game's DirectInput object and leave the
    wheel out of the list, so the game never opens it. Our own code (force feedback) sets wm_enum_unfiltered
    and still sees everything. The A and W interfaces have separate vtables: up to 2 are wrapped. */
-int wm_hide_device(unsigned vid, unsigned pid);   /* mod.c: 1 = this is the wheel the mod drives */
+int wm_hide_device(unsigned vid, unsigned pid, unsigned type);   /* mod.c: 1 = keep it away from the game */
+void wm_note_device(unsigned vid, unsigned pid, unsigned type);  /* mod.c: remember what Windows reported */
 int wm_hide_enabled(void);
 volatile int wm_enum_unfiltered;
 typedef int (WINAPI *fn_enumcb)(const unsigned char*,void*);
@@ -54,7 +55,9 @@ static struct { void **vt; fn_enum orig; } g_enum[2];
 typedef struct { fn_enumcb cb; void *ref; } enum_ctx;
 static int WINAPI enum_filter(const unsigned char *ddi, void *p){
     enum_ctx *c=(enum_ctx*)p; unsigned d1=*(const unsigned*)(ddi+20);     /* guidProduct.Data1 = MAKELONG(VID,PID) */
-    if(!wm_enum_unfiltered&&wm_hide_device(d1&0xFFFF,d1>>16)) return 1;  /* DIENUM_CONTINUE: skip it */
+    unsigned type=*(const unsigned*)(ddi+36);                             /* dwDevType (same offset in A and W) */
+    wm_note_device(d1&0xFFFF,d1>>16,type);
+    if(!wm_enum_unfiltered&&wm_hide_device(d1&0xFFFF,d1>>16,type)) return 1;  /* DIENUM_CONTINUE: skip it */
     return c->cb(ddi,c->ref);
 }
 static long WINAPI enum_hook_k(int k, void *self, DWORD type, fn_enumcb cb, void *ref, DWORD flags){
@@ -76,6 +79,20 @@ static void wrap_enum(void *di){
     vt[4]=(void*)(k==0?enum_hook0:enum_hook1);
     VirtualProtect(&vt[4],4,old,&old);
     wm_log_enum_wrapped();
+}
+
+/* our own look at the attached controllers and their types (no filtering), once, inside the running game */
+static const GUID IID_DI8W = {0xBF798031,0x483A,0x4DA2,{0xAA,0x99,0x5D,0x64,0xED,0x36,0x97,0x00}};
+static int WINAPI scan_cb(const unsigned char *ddi, void *p){ unsigned d1=*(const unsigned*)(ddi+20); (void)p;
+    wm_note_device(d1&0xFFFF,d1>>16,*(const unsigned*)(ddi+36)); return 1; }
+int wm_scan_devices(void){
+    void *di=0; long hr=wm_real_DirectInput8Create(GetModuleHandleA(0),0x0800,&IID_DI8W,&di,0);
+    if(hr<0||!di) return 0;
+    wm_enum_unfiltered=1;
+    ((fn_enum)((*(void***)di)[4]))(di,4 /*DI8DEVCLASS_GAMECTRL*/,scan_cb,0,1 /*ATTACHEDONLY*/);
+    wm_enum_unfiltered=0;
+    ((long (WINAPI*)(void*))((*(void***)di)[2]))(di);    /* Release */
+    return 1;
 }
 
 /* ---- exports of dinput8.dll (and the game's import, redirected here in patched-exe mode) ---- */

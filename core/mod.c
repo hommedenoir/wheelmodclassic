@@ -9,6 +9,9 @@
 #include "gearbox.h"
 #include "forcemodel.h"
 #include "ffb.h"
+#include "devpolicy.h"
+int wm_scan_devices(void);   /* proxy.c */
+static dp_list g_devs;      /* controllers Windows reported, with their type */
 
 #define CORE_VERSION "0.1.0"
 
@@ -173,8 +176,12 @@ void wm_frame(const wm_in *in0, wm_out *o){
     DWORD now=GetTickCount(); wm_in in=*in0; float inS, inT, inB, inC, inH, lock, lockdeg, half, frac; gb_out g; fm_motion m; fm_pose p; fm_steer st; fm_parts parts;
     o->active=0;
     if(in.t==0) in.t=now_s();
-    if(W.id<0&&now>=g_next_search){ static int said; char l[120]; g_next_search=now+5000;
-        if(in_find(&IC,l,sizeof l)){ wm_log(l,0); act_load(g_ini,W.is_t248); }
+    if(W.id<0&&now>=g_next_search){ static int said, scanned; char l[120]; g_next_search=now+5000;
+        if(!scanned){ int wheels=0, i; scanned=1; wm_scan_devices();
+            for(i=0;i<g_devs.n;i++) if((g_devs.d[i].type&0xFF)==WM_DEVTYPE_DRIVING) wheels++;
+            { char t[12]; u_dec(t,(unsigned)g_devs.n); u_cpy(l,sizeof l,"Controllers attached: "); u_cat(l,sizeof l,t);
+              u_dec(t,(unsigned)wheels); u_cat(l,sizeof l,", of which wheels: "); u_cat(l,sizeof l,t); wm_log(l,0); } }
+        if(in_find(&IC,&g_devs,l,sizeof l)){ wm_log(l,0); act_load(g_ini,W.is_t248); }
         else if(!said){ wm_log("No wheel found yet (checked again every 5 seconds).",0); said=1; } }
     if(W.id<0||!in.driving){ stop_driving(); return; }
 
@@ -232,11 +239,9 @@ void wm_frame(const wm_in *in0, wm_out *o){
 
 /* ---------- hiding the wheel from the game's own controller code (see proxy.c) ---------- */
 int wm_hide_enabled(void){ return C.hide; }
-int wm_hide_device(unsigned vid, unsigned pid){
-    if(!C.hide) return 0;
-    if(vid==IC.vid&&pid==IC.pid) return 1;
-    if(W.id>=0&&vid==W.vid&&pid==W.pid) return 1;
-    return IC.autodetect&&vid!=0x045E&&in_is_wheel_maker(vid);
+void wm_note_device(unsigned vid, unsigned pid, unsigned type){ dp_note(&g_devs,vid,pid,type); }
+int wm_hide_device(unsigned vid, unsigned pid, unsigned type){
+    return dp_hide(C.hide,type,vid,pid,IC.vid,IC.pid,W.id>=0,W.vid,W.pid);
 }
 void wm_log_enum_wrapped(void){ static int said; if(!said){ wm_log("Wheel hidden from the game's own controller code (HideWheelFromGame=1)",0); said=1; } }
 
