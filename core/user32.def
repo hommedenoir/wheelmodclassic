@@ -7,3 +7,6 @@ DestroyWindow@4
 SendInput@12
 MapVirtualKeyA@8
 GetAsyncKeyState@4
+PeekMessageA@20
+DispatchMessageA@4
+SetForegroundWindow@4
