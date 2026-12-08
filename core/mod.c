@@ -134,13 +134,20 @@ static void stop_driving(void){
     if(s_car){ act_release(s_car); ffb_set(0); }
     s_car=0; s_active=0;
 }
+/* Starting force feedback scans the controllers, which can take a noticeable moment: never do it often.
+   Tries at 0 s, 5 s, 30 s and 2 min; after that it stays off until the game restarts (said in the log). */
+static int g_ffb_tries;
 static void ffb_start_if_needed(void){
+    static const DWORD wait_ms[]={5000,30000,120000};
     DWORD now=GetTickCount(); HWND h; DWORD pid=0; char st[120];
-    if(!C.ffb_on||ffb_ready()||now<g_next_ffb) return; g_next_ffb=now+5000;
+    if(!C.ffb_on||ffb_ready()||g_ffb_tries>3||now<g_next_ffb) return;
     h=GetForegroundWindow(); if(h) GetWindowThreadProcessId(h,&pid);
-    if(!h||pid!=GetCurrentProcessId()) return;                  /* DirectInput needs the game's window */
-    if(ffb_init(W.vid,W.pid,h,st,sizeof st)) wm_log("Force feedback running",0);
-    else if(!u_ieq(st,g_ffb_status)) wm_log("Force feedback not started: ",st);
+    if(!h||pid!=GetCurrentProcessId()){ g_next_ffb=now+1000; return; }   /* DirectInput needs the game's window in front */
+    if(ffb_init(W.vid,W.pid,h,st,sizeof st)){ wm_log("Force feedback running",0); return; }
+    wm_log("Force feedback not started: ",st);
+    if(g_ffb_tries<3) g_next_ffb=now+wait_ms[g_ffb_tries];
+    else wm_log("Force feedback stays off for this session (gave up after 4 tries). Steering works without it.",0);
+    g_ffb_tries++;
     u_cpy(g_ffb_status,sizeof g_ffb_status,st);
 }
 static void drive_log(const wm_in *in, const wm_out *o, float t_, float b_, float c_, float speed){
