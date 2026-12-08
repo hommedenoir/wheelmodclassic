@@ -1,0 +1,24 @@
+#!/bin/sh
+# Builds WheelMod Classic (32-bit Windows) with clang + lld-link, no Windows SDK needed.
+#   ./build.sh sa        -> bin/sa/WheelModSA.dll + WheelModSA-Patcher.exe   (also: vc, iii, gta2)
+#   ./build.sh linktest  -> builds the core with a stub game layer (checks that everything links)
+set -e
+cd "$(dirname "$0")"
+G=${1:?usage: build.sh sa|vc|iii|gta2|linktest}
+T="-target i686-pc-windows-msvc -O2 -ffreestanding -fno-builtin -fno-stack-protector -mno-sse -Wall -Wno-unused-function"
+O=obj/$G; B=bin/$G; mkdir -p $O $B
+for d in kernel32 winmm user32 dinput8; do llvm-dlltool -m i386 -d core/$d.def -l $O/$d.lib -k; done
+if [ "$G" = linktest ]; then GD=games/sa; GAME="tests/stub_game.c games/sa/info.c"; NAME=WheelModLinkTest
+else GD=games/$G; GAME="$GD/game.c $GD/info.c"; NAME=$(sed -n 's/.*WM_DLL_NAME "\(.*\)\.dll".*/\1/p' $GD/patcher_cfg.h)
+  [ -f $GD/game.c ] || { echo "No game layer yet for $G (games/$G/game.c) - building only the patcher"; GAME=; }; fi
+OBJS=
+for f in core/mod.c core/input.c core/actions.c core/gearbox.c core/forcemodel.c core/ffb.c core/crt.c $GAME; do
+  o=$O/$(echo $f | tr / _).o; clang $T -I$GD -Icore -c $f -o $o; OBJS="$OBJS $o"; done
+clang $T -I$GD -Icore -include $GD/patcher_cfg.h -c core/pepatch.c -o $O/pepatch.o
+clang $T -I$GD -Icore -c core/patcher.c -o $O/patcher.o
+lld-link /nologo /subsystem:console /entry:start /nodefaultlib /safeseh:no /out:$B/$NAME-Patcher.exe $O/patcher.o $O/pepatch.o $O/core_crt.c.o $O/kernel32.lib
+if [ -n "$GAME" ]; then
+  lld-link /nologo /dll /entry:DllMain /nodefaultlib /safeseh:no /export:WheelMod_Init=_WheelMod_Init@0 /out:$B/$NAME.dll $OBJS $O/kernel32.lib $O/winmm.lib $O/user32.lib $O/dinput8.lib
+fi
+rm -f $B/*.lib $B/*.exp
+echo "Build OK: $(ls $B)"
