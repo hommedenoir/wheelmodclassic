@@ -52,6 +52,13 @@ controls for the vehicle, fill in `wm_in` (position, direction, steering lock, g
 (steering, gas, brake, handbrake, gear) into the car. Its own buttons (Nitro, Hydraulics, Siren) go
 through `game_action()`.
 
+## Force feedback strength
+
+Force feedback runs in a small helper program (`WheelModFFB.exe`), outside the game: old games run with
+Windows compatibility fixes that stop wheel drivers from creating force effects inside the game process.
+Strength is `FfbGain` in the ini times the wheel driver's **Constant** slider (the mod sends everything as a
+constant force). It's a matter of taste - few people drive at full force.
+
 ## Per game
 
 - **San Andreas**: steering, pedals, handbrake, paddle gearbox, force feedback, plus **Nitro** and

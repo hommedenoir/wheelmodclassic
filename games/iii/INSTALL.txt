@@ -15,5 +15,13 @@ WheelModIII.ini appears in the game folder after the first start. Changes count 
 - The wheel is hidden from GTA III's own controller code, so the pedals no longer pull the camera.
 - WheelModIII.log says what the mod found. Please send it if something does not work.
 
+FORCE FEEDBACK STRENGTH
+Force feedback is a matter of taste, like salt and pepper - few people drive at full force.
+Two things set how strong it feels:
+- FfbGain in WheelModIII.ini (0..1, default 0.4).
+- Your wheel driver's own sliders. The mod sends everything as a "constant" force, so the
+  "Constant" slider (Thrustmaster Control Panel, Logitech G HUB, ...) scales all of it.
+  These sliders apply to every game. If it feels weak even at FfbGain=1.0, check them first.
+
 REMOVE
 Run: WheelModIII-Patcher.exe restore   (in a command prompt in the game folder)
