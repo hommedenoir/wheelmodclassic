@@ -127,7 +127,7 @@ static void load_settings(void){
 /* ---------- per-frame state ---------- */
 static gb_state G; static void *s_car; static int s_took_over, s_enabled=1, s_f7_was, s_active;
 static float s_ref_steer=-2; static DWORD g_next_search, g_next_ffb, d_next;
-static volatile DWORD g_drive_ms; static char g_ffb_status[120]; static int s_btn_up=2, s_btn_down=1;
+static volatile DWORD g_drive_ms; static char g_ffb_status[300]; static int s_btn_up=2, s_btn_down=1;
 static double now_s(void){ long long c; QueryPerformanceCounter(&c); return (double)c/(double)g_qpf; }
 
 static void stop_driving(void){
@@ -139,7 +139,7 @@ static void stop_driving(void){
 static int g_ffb_tries;
 static void ffb_start_if_needed(void){
     static const DWORD wait_ms[]={5000,30000,120000};
-    DWORD now=GetTickCount(); HWND h; DWORD pid=0; char st[120];
+    DWORD now=GetTickCount(); HWND h; DWORD pid=0; char st[300];
     if(!C.ffb_on||ffb_ready()||g_ffb_tries>3||now<g_next_ffb) return;
     h=GetForegroundWindow(); if(h) GetWindowThreadProcessId(h,&pid);
     if(!h||pid!=GetCurrentProcessId()){ g_next_ffb=now+1000; return; }   /* DirectInput needs the game's window in front */

@@ -35,7 +35,7 @@ static const GUID AXG[8] = {
 static void *g_di, *g_dev, *g_eff;
 static unsigned g_vid, g_pid; static int g_found; static GUID g_inst;
 static unsigned g_objfmt[44*4], g_datafmt[6];
-static int g_eff_buf[14], g_force_val, g_axes_val, g_dir_val=1;
+static int g_eff_buf[14], g_force_val, g_axes_val, g_dir_val=1, g_eff_flags=0x10|0x2, g_axis_id=0;
 static volatile long g_lock; static volatile int g_ready;
 static int g_last_m=0x7fffffff; static DWORD g_last_ms; static float g_last_f;
 
@@ -48,8 +48,8 @@ static int __stdcall on_device(const unsigned char *ddi, void *ref){
 static void prop_dword(int which,DWORD val){ unsigned p[5]={20,16,0,0,val}; ((fn_set_prop)VT(g_dev,6))(g_dev,(const void*)(long)which,p); }
 static void fill_effect(int magnitude){
     int i; for(i=0;i<14;i++) g_eff_buf[i]=0;
-    g_force_val=magnitude; g_axes_val=0 /* DIJOFS_X */; 
-    g_eff_buf[0]=56; g_eff_buf[1]=0x10|0x2;        /* DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS */
+    g_force_val=magnitude; g_axes_val=g_axis_id;   /* DIJOFS_X by offset, or the axis' object ID */
+    g_eff_buf[0]=56; g_eff_buf[1]=g_eff_flags;     /* DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS (or OBJECTIDS) */
     g_eff_buf[2]=-1; g_eff_buf[4]=10000; g_eff_buf[5]=-1; g_eff_buf[7]=1;
     g_eff_buf[8]=(int)(long)&g_axes_val; g_eff_buf[9]=(int)(long)&g_dir_val; g_eff_buf[11]=4; g_eff_buf[12]=(int)(long)&g_force_val;
 }
@@ -60,7 +60,17 @@ static void release_all(void){
 }
 static void say(char*s,unsigned cap,const char*a,long hr){ char t[12]; u_cpy(s,cap,a); if(hr){ u_cat(s,cap," (error "); u_hex(t,(unsigned)hr,8); u_cat(s,cap,t); u_cat(s,cap,")"); } }
 
+/* Direct3D 8 games (GTA III, Vice City) switch the CPU's floating-point unit to single precision.
+   Some force feedback drivers fail under that, so every DirectInput call here runs with the default mode. */
+static unsigned short fpu_default(void){ unsigned short cw, def=0x027F; __asm__ volatile("fnstcw %0":"=m"(cw)); __asm__ volatile("fldcw %0"::"m"(def)); return cw; }
+static void fpu_restore(unsigned short cw){ __asm__ volatile("fldcw %0"::"m"(cw)); }
+static void add_hr(char *st,unsigned cap,const char *what,long hr){ char t[12]; u_cat(st,cap,what); u_hex(t,(unsigned)hr,8); u_cat(st,cap,t); }
+
+static int ffb_init_inner(unsigned vid, unsigned pid, HWND hwnd, char *st, unsigned cap);
 int ffb_init(unsigned vid, unsigned pid, HWND hwnd, char *st, unsigned cap){
+    unsigned short cw=fpu_default(); int r=ffb_init_inner(vid,pid,hwnd,st,cap); fpu_restore(cw); return r;
+}
+static int ffb_init_inner(unsigned vid, unsigned pid, HWND hwnd, char *st, unsigned cap){
     HR hr; int i,n=0;
     g_ready=0; release_all();
     hr=wm_real_DirectInput8Create(GetModuleHandleA(0),0x0800,&IID_IDirectInput8W,&g_di,0);
@@ -83,11 +93,27 @@ int ffb_init(unsigned vid, unsigned pid, HWND hwnd, char *st, unsigned cap){
     prop_dword(7,10000);    /* DIPROP_FFGAIN full */
     hr=((fn_noarg)VT(g_dev,7))(g_dev); if(hr<0){ say(st,cap,"Acquire failed",hr); release_all(); return 0; }
     ((fn_cmd)VT(g_dev,22))(g_dev,0x10);    /* actuators on */
-    fill_effect(0);
-    hr=((fn_create_effect)VT(g_dev,18))(g_dev,&GUID_ConstantForce,g_eff_buf,&g_eff,0);
-    if(hr<0){ say(st,cap,"could not create the force effect",hr); release_all(); return 0; }
-    ((fn_start)VT(g_eff,7))(g_eff,1,0);
-    g_last_m=0; g_ready=1; say(st,cap,"running",0); return 1;
+    { /* first try: steering axis named by its data offset (as in WheelModCE). Second: by its object ID. */
+      HR hr1, hr2=0, hinfo; unsigned char ei[600], oi[600]; unsigned oflags=0;
+      for(i=0;i<600;i++){ ei[i]=0; oi[i]=0; }
+      *(unsigned*)ei=552; hinfo=((HR (__stdcall*)(void*,void*,const GUID*))VT(g_dev,20))(g_dev,ei,&GUID_ConstantForce);   /* GetEffectInfo */
+      g_eff_flags=0x10|0x2; g_axis_id=0; fill_effect(0);
+      hr1=((fn_create_effect)VT(g_dev,18))(g_dev,&GUID_ConstantForce,g_eff_buf,&g_eff,0);
+      if(hr1<0){
+          *(unsigned*)oi=576;
+          if(((HR (__stdcall*)(void*,void*,DWORD,DWORD))VT(g_dev,14))(g_dev,oi,0 /*DIJOFS_X*/,1 /*DIPH_BYOFFSET*/)>=0){   /* GetObjectInfo */
+              oflags=*(unsigned*)(oi+28);
+              g_eff_flags=0x10|0x1; g_axis_id=(int)*(unsigned*)(oi+24); fill_effect(0);
+              hr2=((fn_create_effect)VT(g_dev,18))(g_dev,&GUID_ConstantForce,g_eff_buf,&g_eff,0);
+          } else hr2=(HR)0x80004005;
+      }
+      if(hr1<0&&hr2<0){
+          say(st,cap,"could not create the force effect",0);
+          add_hr(st,cap," - by offset ",hr1); add_hr(st,cap,", by ID ",hr2);
+          add_hr(st,cap,", effect info ",hinfo); u_cat(st,cap,(oflags&1)?", X axis has force feedback":", X axis has NO force feedback flag");
+          release_all(); return 0; }
+      ((fn_start)VT(g_eff,7))(g_eff,1,0);
+      g_last_m=0; g_ready=1; say(st,cap,hr1>=0?"running":"running (steering axis by object ID)",0); return 1; }
 }
 
 void ffb_set(float force){
@@ -96,10 +122,12 @@ void ffb_set(float force){
     if(force>1) force=1; if(force<-1) force=-1;
     m=-(int)(force*10000.0f);
     if(InterlockedCompareExchange(&g_lock,1,0)!=0) return;        /* other thread is updating */
+    { unsigned short cw=fpu_default();
     hr=((fn_noarg)VT(g_dev,25))(g_dev);                           /* Poll; grab the wheel again if lost */
     if(hr<0){ if(((fn_noarg)VT(g_dev,7))(g_dev)>=0) ((fn_start)VT(g_eff,7))(g_eff,1,0); }
     if(m!=g_last_m){ fill_effect(m); ((fn_set_params)VT(g_eff,6))(g_eff,g_eff_buf,0x100 /*DIEP_TYPESPECIFICPARAMS*/); g_last_m=m; }
     g_last_ms=GetTickCount(); g_last_f=force;
+    fpu_restore(cw); }
     InterlockedExchange(&g_lock,0);
 }
 int ffb_ready(void){ return g_ready; }
