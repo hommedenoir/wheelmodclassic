@@ -14,7 +14,7 @@
 
 static HMODULE g_self; static char g_dir[600], g_ini[700], g_log[700];
 static in_cfg IC; static gb_cfg GC; static fm_cfg FC;
-static struct { float rot_deg, ratio, quick, reverse_speed; int takeover_on_move, debug_log, ffb_on, ffb_log, hand_ax_on; } C;
+static struct { float rot_deg, ratio, quick, reverse_speed; int takeover_on_move, debug_log, ffb_on, ffb_log, hide; } C;
 static long long g_qpf;
 
 /* ---------- log ---------- */
@@ -52,6 +52,7 @@ static const char *INI_TOP =
 "ClutchInTime=0.35\r\nThrottleCut=1\r\nShiftTimeMs=150\r\n"
 "\r\n[Behaviour]\r\n"
 "TakeOverOnlyWhenMoved=1   ; the wheel takes over once you move it, so a controller still works\r\n"
+"HideWheelFromGame=1   ; 1 = the game's own controller code does not see the wheel (stops pedals pulling the camera)\r\n"
 "DebugLog=0   ; 1 = log pedals, gears and the car twice a second (for testing)\r\n"
 "FfbLog=0   ; 1 = log every part of the force 25 times a second (for testing)\r\n"
 "\r\n[ForceFeedback]\r\n"
@@ -62,7 +63,7 @@ static const char *INI_TOP =
 "\r\n[ButtonMap]\r\n"
 "; Button1..Button32 and PovUp, PovRight, PovDown, PovLeft (D-pad).\r\n"
 "; Actions: none, Horn, Handbrake, WheelOnOff (same as F7), Key:<key> (holds that key, e.g. Key:F, Key:Up, Key:LButton)\r\n"
-"HornKey=H   ; the game's horn key\r\n";
+"; HornKey: the game's horn key (see the game's controls menu)\r\n";
 
 static void ini(const char*sec,const char*key,const char*def,char*out,int cap){
     int i; GetPrivateProfileStringA(sec,key,def,out,(DWORD)cap,g_ini);
@@ -87,6 +88,7 @@ static void write_default_ini(void){
     u_cat(head,sizeof head,WM_GAME.game_title); u_cat(head,sizeof head,".\r\n");
     WriteFile(h,head,u_len(head),&w,0);
     WriteFile(h,INI_TOP,u_len(INI_TOP),&w,0);
+    { char hk[80]; u_cpy(hk,sizeof hk,"HornKey="); u_cat(hk,sizeof hk,WM_GAME.horn_key?WM_GAME.horn_key:"H"); u_cat(hk,sizeof hk,"\r\n"); WriteFile(h,hk,u_len(hk),&w,0); }
     if(WM_GAME.ini_extra) WriteFile(h,WM_GAME.ini_extra,u_len(WM_GAME.ini_extra),&w,0);
     CloseHandle(h);
 }
@@ -103,10 +105,11 @@ static void load_settings(void){
     IC.steer_dz=wm_ini_float("Tuning","SteerDeadzone",0.02f); IC.pedal_dz=wm_ini_float("Tuning","PedalDeadzone",0.03f); IC.pedal_sat=wm_ini_float("Tuning","PedalSaturation",0.97f);
     C.rot_deg=wm_ini_float("Tuning","WheelRotationDeg",900); C.ratio=wm_ini_float("Tuning","SteeringRatio",2); C.quick=wm_ini_float("Tuning","SteerQuickness",1);
     GC.reverse_speed=wm_ini_float("Tuning","ReverseSpeed",1);
-    GC.sequential=wm_ini_int("Gearbox","Sequential",1);
+    GC.sequential=WM_GAME.gearbox?wm_ini_int("Gearbox","Sequential",1):0;   /* no paddle gearbox in this game (yet) */
     ini("Gearbox","ClutchMode","Auto",b,64); GC.manual_clutch=u_ieq(b,"manual");
     GC.clutch_in=wm_ini_float("Gearbox","ClutchInTime",0.35f); GC.throttle_cut=wm_ini_int("Gearbox","ThrottleCut",1); GC.shift_ms=wm_ini_int("Gearbox","ShiftTimeMs",150);
     C.takeover_on_move=wm_ini_int("Behaviour","TakeOverOnlyWhenMoved",1);
+    C.hide=wm_ini_int("Behaviour","HideWheelFromGame",1);
     C.debug_log=wm_ini_int("Behaviour","DebugLog",0); C.ffb_log=wm_ini_int("Behaviour","FfbLog",0);
     C.ffb_on=wm_ini_int("ForceFeedback","FfbEnabled",1); FC.gain=wm_ini_float("ForceFeedback","FfbGain",0.4f); FC.invert=wm_ini_int("ForceFeedback","FfbInvert",0);
     FC.spring_min=wm_ini_float("ForceFeedback","SpringMin",0.2f); FC.spring_max=wm_ini_float("ForceFeedback","SpringMax",0.7f); FC.spring_full=wm_ini_float("ForceFeedback","SpringFullSpeed",30);
@@ -227,6 +230,32 @@ void wm_frame(const wm_in *in0, wm_out *o){
     drive_log(&in,o,inT,inB,inC,m.valid?m.speed:0);
 }
 
+/* ---------- hiding the wheel from the game's own controller code (see proxy.c) ---------- */
+int wm_hide_enabled(void){ return C.hide; }
+int wm_hide_device(unsigned vid, unsigned pid){
+    if(!C.hide) return 0;
+    if(vid==IC.vid&&pid==IC.pid) return 1;
+    if(W.id>=0&&vid==W.vid&&pid==W.pid) return 1;
+    return IC.autodetect&&vid!=0x045E&&in_is_wheel_maker(vid);
+}
+void wm_log_enum_wrapped(void){ static int said; if(!said){ wm_log("Wheel hidden from the game's own controller code (HideWheelFromGame=1)",0); said=1; } }
+
+/* patched-exe mode: send the game's own DirectInput8Create import through ours (proxy.c), so the wheel can
+   be hidden from it as in loader mode. Only the game exe's import table is changed, in memory. */
+long WINAPI DirectInput8Create(void*,DWORD,const GUID*,void**,void*);
+static void redirect_dinput_import(void){
+    unsigned char *base=(unsigned char*)GetModuleHandleA(0); unsigned pe, imp; HMODULE di=GetModuleHandleA("dinput8.dll"); void *real;
+    if(!di) return;
+    real=GetProcAddress(di,"DirectInput8Create"); if(!real) return;
+    pe=*(unsigned*)(base+0x3c); imp=*(unsigned*)(base+pe+24+96+8);
+    if(!imp) return;
+    { unsigned *d=(unsigned*)(base+imp);
+      for(;d[3];d+=5){ const char *nm=(const char*)(base+d[3]); void **iat; DWORD old;
+          if(!u_ieq(nm,"dinput8.dll")) continue;
+          for(iat=(void**)(base+d[4]);*iat;iat++) if(*iat==real&&VirtualProtect(iat,4,PAGE_READWRITE,&old)){
+              *iat=(void*)DirectInput8Create; VirtualProtect(iat,4,old,&old); wm_log("Game's DirectInput import routed through the mod",0); } } }
+}
+
 /* zero the force when the game stops calling us (pause menu, loading, alt-tab, ...) */
 static DWORD WINAPI watchdog(void *arg){
     (void)arg;
@@ -271,7 +300,7 @@ BOOL __stdcall DllMain(HMODULE hinst, DWORD reason, void *res){
         load_settings();
         s_btn_up=wm_ini_int("Gearbox","ShiftUpButton",2); s_btn_down=wm_ini_int("Gearbox","ShiftDownButton",1);
         gb_reset(&G); fm_reset();
-        if(!g_proxy) wm_late_install();
+        if(!g_proxy){ if(C.hide) redirect_dinput_import(); wm_late_install(); }
         else CreateThread(0,0,proxy_check,0,0,0);
         /* NOT here: the joystick functions load other DLLs, which can freeze the game while it starts
            (Windows loader lock). The first search happens in wm_frame, inside the running game. */

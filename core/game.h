@@ -48,6 +48,8 @@ typedef struct {
     const char *const *t248_map;  /* 36 defaults for the T248 (Button1..32, PovUp/Right/Down/Left), NULL = none */
     const char *const *any_map;   /* 36 defaults for other wheels */
     const char *ini_extra;        /* game-specific ini text appended to the default ini (may be "") */
+    int gearbox;                  /* 1 = the game layer can take the paddle gearbox; 0 = the game shifts (Sequential forced off) */
+    const char *horn_key;         /* the game's default horn key, e.g. "CapsLock" */
 } wm_game_info;
 
 extern const wm_game_info WM_GAME;

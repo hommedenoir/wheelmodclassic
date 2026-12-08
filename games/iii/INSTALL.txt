@@ -1,0 +1,18 @@
+WheelModIII - steering wheel, pedals and force feedback for GTA III (PC 1.0)
+===========================================================================
+
+INSTALL
+1. Copy WheelModIII.dll and WheelModIII-Patcher.exe into the GTA III folder (next to gta3.exe).
+2. Double-click WheelModIII-Patcher.exe and press Enter when it is done.
+   - Disc version (SafeDisc): the exe is NOT changed. The mod goes in as dinput8.dll.
+   - Other 1.0 exe: the mod is added to gta3.exe; the original is kept as gta3.exe.wmbak.
+3. Start the game, get in a car and move the wheel or press a pedal: the wheel takes over.
+
+SETTINGS
+WheelModIII.ini appears in the game folder after the first start. Changes count from the next start.
+- F7 switches the wheel on and off while driving.
+- The wheel is hidden from GTA III's own controller code, so the pedals no longer pull the camera.
+- WheelModIII.log says what the mod found. Please send it if something does not work.
+
+REMOVE
+Run: WheelModIII-Patcher.exe restore   (in a command prompt in the game folder)

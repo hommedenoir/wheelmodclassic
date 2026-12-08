@@ -9,4 +9,4 @@ const wm_game_info WM_GAME={ "WheelModSA", "GTA San Andreas (1.0 US)", ACTIONS, 
 "; Game actions: Nitro (fires the nitrous, cars with nitro), Hydraulics (hold: car goes up/down, cars with hydraulics),\r\n"
 ";               Siren (on/off in emergency vehicles)\r\n"
 "; T248 defaults: Cross = Nitro, L2 = Hydraulics, L3 = Horn, Options = get out (F), PS = camera (V),\r\n"
-";                D-pad up = Siren, left/right = look left/right (Q/E)\r\n" };
+";                D-pad up = Siren, left/right = look left/right (Q/E)\r\n", 1, "H" };

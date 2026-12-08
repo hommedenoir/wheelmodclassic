@@ -21,5 +21,6 @@ int   in_button(int n);                                       /* 1..32 */
 float in_pedal(const in_cfg *c, int ax, int inv);
 float in_steer(const in_cfg *c);                              /* -1..1, + = right */
 float in_steer_raw(const in_cfg *c);                          /* -1..1 device direction (for force feedback) */
+int   in_is_wheel_maker(unsigned vid);                         /* known wheel brand (USB vendor ID) */
 void  in_pedals(const in_cfg *c, float *thr, float *brk);     /* handles combined pedals */
 #endif

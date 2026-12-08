@@ -10,7 +10,7 @@ static int g_horn_vk='H', g_toggle, g_last, g_hand;
 
 static const struct { const char *n; int vk; } KEYS[]={
  {"Up",0x26},{"Down",0x28},{"Left",0x25},{"Right",0x27},{"Space",0x20},{"Return",0x0D},{"Enter",0x0D},{"Escape",0x1B},{"Esc",0x1B},
- {"Tab",0x09},{"LShiftKey",0xA0},{"Shift",0xA0},{"LControlKey",0xA2},{"Ctrl",0xA2},{"Alt",0xA4},{"Back",0x08},{"Backspace",0x08},
+ {"Tab",0x09},{"CapsLock",0x14},{"Caps",0x14},{"LShiftKey",0xA0},{"Shift",0xA0},{"LControlKey",0xA2},{"Ctrl",0xA2},{"Alt",0xA4},{"Back",0x08},{"Backspace",0x08},
  {"Insert",0x2D},{"Delete",0x2E},{"Home",0x24},{"End",0x23},{"PageUp",0x21},{"PageDown",0x22},
  {"NumPad0",0x60},{"NumPad1",0x61},{"NumPad2",0x62},{"NumPad3",0x63},{"NumPad4",0x64},{"NumPad5",0x65},{"NumPad6",0x66},{"NumPad7",0x67},{"NumPad8",0x68},{"NumPad9",0x69},
  {"Add",0x6B},{"Subtract",0x6D},{"Multiply",0x6A},{"Divide",0x6F},{"LButton",0x01},{"RButton",0x02}};
@@ -51,7 +51,7 @@ void act_load(const char *ini, int is_t248){
         const char *d=def&&def[i]?def[i]:"none";
         if(i<32){ u_cpy(k,16,"Button"); u_dec(n,(unsigned)i+1); u_cat(k,16,n); } else u_cpy(k,16,pov[i-32]);
         rd(ini,k,d,v,64); parse(i,v); }
-    rd(ini,"HornKey","H",v,64); g_horn_vk=key_of(v); if(!g_horn_vk) g_horn_vk='H';
+    rd(ini,"HornKey",WM_GAME.horn_key?WM_GAME.horn_key:"H",v,64); g_horn_vk=key_of(v); if(!g_horn_vk) g_horn_vk='H';
 }
 static int pov_dir(unsigned pov,int dir){ int d; if(pov>35999) return 0; d=(int)pov-dir*9000; if(d<0) d=-d; if(d>18000) d=36000-d; return d<=6750; }
 static int down_of(int i,unsigned b,unsigned pov){ return i<32?(int)((b>>i)&1):pov_dir(pov,i-32); }

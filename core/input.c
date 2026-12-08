@@ -6,6 +6,7 @@
 in_dev W={-1};
 /* Thrustmaster, Logitech, Fanatec, Moza, ... (USB vendor IDs) */
 static const unsigned short MAKERS[]={0x044F,0x046D,0x0EB7,0x346E,0x16D0,0x0483,0x3670,0x2433,0x3416,0x11FF};
+int in_is_wheel_maker(unsigned vid){ int k; for(k=0;k<(int)(sizeof MAKERS/2);k++) if(vid==MAKERS[k]) return 1; return 0; }
 static unsigned rdu(const unsigned char*p){ return *(const unsigned*)p; }
 
 int in_find(const in_cfg *c, char *l, unsigned cap){

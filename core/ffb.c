@@ -66,7 +66,9 @@ int ffb_init(unsigned vid, unsigned pid, HWND hwnd, char *st, unsigned cap){
     hr=wm_real_DirectInput8Create(GetModuleHandleA(0),0x0800,&IID_IDirectInput8W,&g_di,0);
     if(hr<0){ say(st,cap,"DirectInput not available",hr); return 0; }
     g_vid=vid; g_pid=pid; g_found=0;
-    ((fn_enum)VT(g_di,4))(g_di,4 /*GAMECTRL*/,on_device,0,1|0x100 /*ATTACHEDONLY|FORCEFEEDBACK*/);
+    { extern volatile int wm_enum_unfiltered; wm_enum_unfiltered=1;   /* our own search must see the wheel */
+      ((fn_enum)VT(g_di,4))(g_di,4 /*GAMECTRL*/,on_device,0,1|0x100 /*ATTACHEDONLY|FORCEFEEDBACK*/);
+      wm_enum_unfiltered=0; }
     if(!g_found){ say(st,cap,"this wheel has no force feedback that DirectInput can use",0); release_all(); return 0; }
     hr=((fn_create_device)VT(g_di,3))(g_di,&g_inst,&g_dev,0); if(hr<0){ say(st,cap,"CreateDevice failed",hr); release_all(); return 0; }
     /* data format = c_dfDIJoystick: 6 axes, 2 sliders, 4 POV, 32 buttons, 80 bytes */

@@ -5,4 +5,4 @@ static const char *const ACTIONS[]={ 0 };
 static const char *const T248[36]={ 0,0,0,0,0, "Handbrake",0,"Key:Return",0,0, 0,0,0,0,0, 0,0,0,0,0, 0,"Horn",0,0,0, 0,0,0,0,0, 0,0, 0,0,0,0 };
 static const char *const ANY[36]={ 0 };
 const wm_game_info WM_GAME={ "WheelMod2", "GTA 2", ACTIONS, T248, ANY,
-"; T248 defaults: Cross = Handbrake, L3 = Horn, Options = get out (Return)\r\n" };
+"; T248 defaults: Cross = Handbrake, L3 = Horn, Options = get out (Return)\r\n", 0, "H" };
