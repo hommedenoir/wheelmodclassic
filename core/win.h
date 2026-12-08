@@ -69,5 +69,9 @@ __declspec(dllimport) BOOL WINAPI DestroyWindow(HWND);
 __declspec(dllimport) unsigned WINAPI SendInput(unsigned,void*,int);
 __declspec(dllimport) unsigned WINAPI MapVirtualKeyA(unsigned,unsigned);
 __declspec(dllimport) short WINAPI GetAsyncKeyState(int);
-__declspec(dllimport) long WINAPI DirectInput8Create(void*,DWORD,const GUID*,void**,void*);
+__declspec(dllimport) HMODULE WINAPI LoadLibraryA(const char*);
+__declspec(dllimport) void* WINAPI GetProcAddress(HMODULE,const char*);
+__declspec(dllimport) unsigned WINAPI GetSystemDirectoryA(char*,unsigned);
+/* the real DirectInput8Create (system dinput8.dll, or the next proxy in the chain): see proxy.c */
+long WINAPI wm_real_DirectInput8Create(void*,DWORD,const GUID*,void**,void*);
 #endif

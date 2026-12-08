@@ -63,7 +63,7 @@ static void say(char*s,unsigned cap,const char*a,long hr){ char t[12]; u_cpy(s,c
 int ffb_init(unsigned vid, unsigned pid, HWND hwnd, char *st, unsigned cap){
     HR hr; int i,n=0;
     g_ready=0; release_all();
-    hr=DirectInput8Create(GetModuleHandleA(0),0x0800,&IID_IDirectInput8W,&g_di,0);
+    hr=wm_real_DirectInput8Create(GetModuleHandleA(0),0x0800,&IID_IDirectInput8W,&g_di,0);
     if(hr<0){ say(st,cap,"DirectInput not available",hr); return 0; }
     g_vid=vid; g_pid=pid; g_found=0;
     ((fn_enum)VT(g_di,4))(g_di,4 /*GAMECTRL*/,on_device,0,1|0x100 /*ATTACHEDONLY|FORCEFEEDBACK*/);

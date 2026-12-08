@@ -31,6 +31,14 @@ static u32 rva2off(const pe_t *p,u32 rva){
     return 0;
 }
 
+int wm_protection(const u8 *img,size_t len){
+    pe_t p; u32 i; if(!parse(&p,img,len)) return 0;
+    for(i=0;i<p.nsec;i++){ const u8 *n=img+p.secoff+40*i;
+        if(n[0]=='s'&&n[1]=='t'&&n[2]=='x'&&n[3]=='t') return 1;
+        if(n[0]=='.'&&n[1]=='s'&&n[2]=='e'&&n[3]=='c'&&n[4]=='u'&&n[5]=='r'&&n[6]=='o'&&n[7]=='m') return 2; }
+    return 0;
+}
+
 int wm_is_patched(const u8 *img,size_t len){
     const char *w=WM_SECT_NAME;
     pe_t p; u32 i; if(!parse(&p,img,len)) return 0;
@@ -43,6 +51,7 @@ int wm_patch(const u8 *img,size_t len,u8 *out,size_t *outlen,char *msg,size_t ms
     pe_t p; u32 i, impRva, impOff, nDesc=0, last_end_va=0, file_end=0, certOff, certSize;
     if(!parse(&p,img,len)){ say(msg,ms,"not a 32-bit Windows exe"); return WM_ERR; }
     if(wm_is_patched(img,len)){ say(msg,ms,"already patched"); return WM_ALREADY; }
+    if(wm_protection(img,len)){ say(msg,ms,"copy-protected exe, must not be edited (use loader mode)"); return WM_ERR; }
     if(p.secoff+40*(p.nsec+1)>p.soh){ say(msg,ms,"no room for another section header"); return WM_ERR; }
     impRva=rd32(img+p.oh+96+8*1);
     impOff=rva2off(&p,impRva);

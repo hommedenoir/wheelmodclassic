@@ -63,6 +63,12 @@ static void patcher(const char *exe){
     CHECK(wm_is_patched(o,on)&&!wm_is_patched(b,n),"patched exe is recognised, original is not");
     { unsigned char *o2=malloc(on+0x10000); size_t o2n; CHECK(wm_patch(o,on,o2,&o2n,m,sizeof m)==WM_ALREADY,"patching twice is refused"); }
     FILE *f=fopen("/tmp/wm_patched.exe","wb"); fwrite(o,1,on,f); fclose(f);
+    CHECK(wm_protection(b,n)==0,"unprotected exe is not taken for SafeDisc");
+    { unsigned pe=*(unsigned*)(b+0x3c), sec=pe+24+*(unsigned short*)(b+pe+20); unsigned char *sd=malloc(n), *o3=malloc(n+0x10000); size_t o3n;
+      memcpy(sd,b,n); memcpy(sd+sec+40,"stxt371\0",8);           /* second section renamed like SafeDisc does */
+      CHECK(wm_protection(sd,n)==1,"SafeDisc exe recognised (stxt section)");
+      CHECK(wm_patch(sd,n,o3,&o3n,m,sizeof m)==WM_ERR,"SafeDisc exe is never edited");
+      memcpy(sd+sec+40,".securom",8); CHECK(wm_protection(sd,n)==2,"SecuROM exe recognised"); }
 }
 int main(int c,char**v){ gearbox(); force(); patcher(c>1?v[1]:"bin/linktest/WheelModLinkTest-Patcher.exe");
     printf(fails?"\n%d FAILED\n":"\nall passed\n",fails); return fails!=0; }

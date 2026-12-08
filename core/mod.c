@@ -236,22 +236,43 @@ static DWORD WINAPI watchdog(void *arg){
 
 __declspec(dllexport) int __stdcall WheelMod_Init(void){ return 0; }   /* referenced by the patched exe */
 
+/* ---------- start-up: two ways in ----------
+   1. Patched exe (unprotected exes): the exe imports <name>.dll, hooks go in at once.
+   2. Loader mode (protected discs, see proxy.c): we are dinput8.dll; the exe is untouched and the
+      hooks go in on the game's first DirectInput call, after the protection has decrypted the code. */
+static int g_proxy; static volatile long g_installed;
+const char *wm_dir(void){ return g_dir; }
+int wm_proxy_mode(void){ return g_proxy; }
+void wm_late_install(void){
+    if(InterlockedCompareExchange(&g_installed,1,0)!=0) return;
+    if(game_install()){ wm_log("Hooks installed. The wheel is looked for once the game is running.",0); CreateThread(0,0,watchdog,0,0,0); }
+    else wm_log("Mod stays off for this exe (see above).",0);
+}
+static DWORD WINAPI proxy_check(void *a){
+    (void)a; Sleep(60000);
+    if(!g_installed) wm_log("Loader mode: the game has not started DirectInput after 60 s - mod not active yet.",0);
+    return 0;
+}
+
 BOOL __stdcall DllMain(HMODULE hinst, DWORD reason, void *res){
     (void)res;
     if(reason==1){
-        char exe[600];
+        char exe[600], me[600]; int i;
         g_self=hinst; DisableThreadLibraryCalls(hinst);
-        GetModuleFileNameA(hinst,g_dir,sizeof g_dir); u_dirname(g_dir);
+        GetModuleFileNameA(hinst,me,sizeof me); u_cpy(g_dir,sizeof g_dir,me); u_dirname(g_dir);
+        for(i=(int)u_len(me)-1;i>=0&&me[i]!='\\'&&me[i]!='/';i--);
+        g_proxy=u_ieq(me+i+1,"dinput8.dll");
         u_cpy(g_ini,sizeof g_ini,g_dir); u_cat(g_ini,sizeof g_ini,WM_GAME.name); u_cat(g_ini,sizeof g_ini,".ini");
         u_cpy(g_log,sizeof g_log,g_dir); u_cat(g_log,sizeof g_log,WM_GAME.name); u_cat(g_log,sizeof g_log,".log");
         wm_log("=== ",WM_GAME.name); wm_log("core " CORE_VERSION " for ",WM_GAME.game_title);
         GetModuleFileNameA(0,exe,sizeof exe); wm_log("Game exe: ",exe);
+        wm_log(g_proxy?"Loaded as dinput8.dll (loader mode, game exe untouched)":"Loaded by the patched exe",0);
         QueryPerformanceFrequency(&g_qpf); if(!g_qpf) g_qpf=1000;
         load_settings();
         s_btn_up=wm_ini_int("Gearbox","ShiftUpButton",2); s_btn_down=wm_ini_int("Gearbox","ShiftDownButton",1);
         gb_reset(&G); fm_reset();
-        if(game_install()){ wm_log("Hooks installed. The wheel is looked for once the game is running.",0); CreateThread(0,0,watchdog,0,0,0); }
-        else wm_log("Mod stays off for this exe (see above).",0);
+        if(!g_proxy) wm_late_install();
+        else CreateThread(0,0,proxy_check,0,0,0);
         /* NOT here: the joystick functions load other DLLs, which can freeze the game while it starts
            (Windows loader lock). The first search happens in wm_frame, inside the running game. */
     }

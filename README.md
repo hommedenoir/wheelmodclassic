@@ -14,6 +14,18 @@ a patcher makes the game load the mod by itself. No ASI loader, no other mods ne
 | GTA III (1.0) game layer | waiting for gta3.exe |
 | GTA 2 game layer | waiting for gta2.exe |
 
+## Installing: two modes, the patcher picks
+
+- **Unprotected exe** (Steam, Rockstar Launcher, downgraded/1.0 exes): the patcher adds the mod to the
+  exe's start-up and keeps a backup (`<exe>.wmbak`).
+- **Copy-protected disc exe** (SafeDisc or SecuROM): the exe is **never edited**, so the disc check stays as it is.
+  The mod DLL is copied in as `dinput8.dll` (loader mode). Windows loads it from the game folder; it passes every
+  DirectInput call on to the real one and puts its hooks in on the game's first DirectInput call, after the
+  protection has decrypted the game's code. If another mod already uses `dinput8.dll` (an ASI loader), that file
+  becomes `dinput8_next.dll` and keeps working.
+- `<patcher> loader` forces loader mode for any exe; `<patcher> restore` removes the mod in both modes.
+- SafeDisc discs on Windows 10/11 also need SafeDiscShim (github.com/RibShark/SafeDiscShim) and the disc in the drive.
+
 The game layers are written against the real exe, not against address lists from the internet:
 every hook is checked in the exe before it is used, so a wrong address can't crash the game.
 
@@ -27,7 +39,8 @@ core/              everything that is the same in every game
   gearbox.c        paddles: R-N-1-2-..., auto-clutch, throttle cut, clutch pedal overrides
   forcemodel.c     force feedback from the car's movement (centring, damping, tyre force, bumps, crashes)
   ffb.c            DirectInput constant-force effect (same as WheelModCE, measured on the T248)
-  pepatch.c        adds the mod DLL to the game exe's imports (keeps a backup)
+  pepatch.c        adds the mod DLL to the game exe's imports (keeps a backup); detects SafeDisc/SecuROM
+  proxy.c          loader mode: the DLL as dinput8.dll, for exes that must not be edited
   patcher.c        the patcher program
   game.h           the contract between the core and a game layer
 games/<game>/      info.c (names, actions, default buttons), patcher_cfg.h (exe and DLL name), game.c (hooks)

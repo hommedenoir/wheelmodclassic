@@ -33,3 +33,6 @@ InterlockedCompareExchange@12
 InterlockedExchange@8
 GetCurrentProcessId@0
 VirtualQuery@12
+LoadLibraryA@4
+GetProcAddress@8
+GetSystemDirectoryA@8
