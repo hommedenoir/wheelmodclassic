@@ -127,7 +127,12 @@ static void load_settings(void){
 /* ---------- per-frame state ---------- */
 static gb_state G; static void *s_car; static int s_took_over, s_enabled=1, s_f7_was, s_active;
 static float s_ref_steer=-2; static DWORD g_next_search, g_next_ffb, d_next;
-static volatile DWORD g_drive_ms; static char g_ffb_status[300]; static int s_btn_up=2, s_btn_down=1;
+static volatile DWORD g_drive_ms, g_frame_ms; static volatile long g_lock_act, g_was_in_car;
+/* the game thread (driving) and the background thread (on foot) both read the wheel and its buttons:
+   never at the same time */
+static void lock_act(void){ while(InterlockedCompareExchange(&g_lock_act,1,0)!=0) Sleep(0); }
+static int trylock_act(void){ return InterlockedCompareExchange(&g_lock_act,1,0)==0; }
+static void unlock_act(void){ InterlockedExchange(&g_lock_act,0); } static char g_ffb_status[300]; static int s_btn_up=2, s_btn_down=1;
 static double now_s(void){ long long c; QueryPerformanceCounter(&c); return (double)c/(double)g_qpf; }
 
 static void stop_driving(void){
@@ -179,25 +184,38 @@ static void ffb_log(const fm_parts *p, const fm_motion *m){
     u_cat(l,sizeof l,"\r\n"); WriteFile(fl_h,l,u_len(l),&w,0);
 }
 
+static void wm_frame_locked(const wm_in *in0, wm_out *o);
+static void search_wheel(void){
+    DWORD now=GetTickCount(); static int said, scanned; char l[120];
+    if(W.id>=0||now<g_next_search) return;
+    g_next_search=now+5000;
+    if(!scanned){ int wheels=0, i; scanned=1; wm_scan_devices();
+        for(i=0;i<g_devs.n;i++) if((g_devs.d[i].type&0xFF)==WM_DEVTYPE_DRIVING) wheels++;
+        { char t[12]; u_dec(t,(unsigned)g_devs.n); u_cpy(l,sizeof l,"Controllers attached: "); u_cat(l,sizeof l,t);
+          u_dec(t,(unsigned)wheels); u_cat(l,sizeof l,", of which wheels: "); u_cat(l,sizeof l,t); wm_log(l,0); } }
+    if(in_find(&IC,&g_devs,l,sizeof l)){ wm_log(l,0); act_load(g_ini,W.is_t248); }
+    else if(!said){ wm_log("No wheel found yet (checked again every 5 seconds).",0); said=1; }
+}
+static void toggle_wheel(void){
+    s_enabled=!s_enabled;
+    wm_log(s_enabled?"Wheel switched on":"Wheel switched off (F7 or WheelOnOff to switch back on)",0);
+}
+
 void wm_frame(const wm_in *in0, wm_out *o){
+    lock_act(); wm_frame_locked(in0,o); unlock_act();
+}
+static void wm_frame_locked(const wm_in *in0, wm_out *o){
     DWORD now=GetTickCount(); wm_in in=*in0; float inS, inT, inB, inC, inH, lock, lockdeg, half, frac; gb_out g; fm_motion m; fm_pose p; fm_steer st; fm_parts parts;
     o->active=0;
     if(in.t==0) in.t=now_s();
-    if(W.id<0&&now>=g_next_search){ static int said, scanned; char l[120]; g_next_search=now+5000;
-        if(!scanned){ int wheels=0, i; scanned=1; wm_scan_devices();
-            for(i=0;i<g_devs.n;i++) if((g_devs.d[i].type&0xFF)==WM_DEVTYPE_DRIVING) wheels++;
-            { char t[12]; u_dec(t,(unsigned)g_devs.n); u_cpy(l,sizeof l,"Controllers attached: "); u_cat(l,sizeof l,t);
-              u_dec(t,(unsigned)wheels); u_cat(l,sizeof l,", of which wheels: "); u_cat(l,sizeof l,t); wm_log(l,0); } }
-        if(in_find(&IC,&g_devs,l,sizeof l)){ wm_log(l,0); act_load(g_ini,W.is_t248); }
-        else if(!said){ wm_log("No wheel found yet (checked again every 5 seconds).",0); said=1; } }
+    if(W.id<0) search_wheel();
     if(W.id<0||!in.driving){ stop_driving(); return; }
+    g_frame_ms=now; g_was_in_car=1;
 
     /* F7 or a WheelOnOff button: wheel on/off */
     { int f7=(GetAsyncKeyState(0x76)&0x8000)!=0;
       if(!s_enabled&&in_poll()) act_check_toggle(W.buttons,W.pov);
-      if((f7&&!s_f7_was)||act_toggle_requested()){ s_enabled=!s_enabled;
-          wm_log(s_enabled?"Wheel switched on":"Wheel switched off (F7 or WheelOnOff to switch back on)",0);
-          if(!s_enabled) stop_driving(); }
+      if((f7&&!s_f7_was)||act_toggle_requested()){ toggle_wheel(); if(!s_enabled) stop_driving(); }
       s_f7_was=f7; }
     if(!s_enabled) return;
 
@@ -269,9 +287,27 @@ static void redirect_dinput_import(void){
 }
 
 /* zero the force when the game stops calling us (pause menu, loading, alt-tab, ...) */
+/* Background thread, every 20 ms:
+   - zero the force when the game stops calling us (pause menu, loading, alt-tab, ...)
+   - when the player is NOT in a car: let go of keys held from the car (left the car with a button down),
+     find the wheel, and make its key buttons and WheelOnOff/F7 work on foot too. */
 static DWORD WINAPI watchdog(void *arg){
     (void)arg;
-    for(;;){ Sleep(50); if(ffb_ready()&&GetTickCount()-g_drive_ms>300&&ffb_last_force()!=0) ffb_set(0); }
+    for(;;){ DWORD now; Sleep(20); now=GetTickCount();
+        if(ffb_ready()&&now-g_drive_ms>300&&ffb_last_force()!=0) ffb_set(0);
+        if(now-g_frame_ms<=300||!trylock_act()) continue;
+        if(now-g_frame_ms>300){
+            if(g_was_in_car){ g_was_in_car=0; act_release(0); s_car=0; }
+            if(W.id<0) search_wheel();
+            else if(in_poll()){
+                int f7=(GetAsyncKeyState(0x76)&0x8000)!=0;
+                if(s_enabled) act_update_onfoot(W.buttons,W.pov); else act_check_toggle(W.buttons,W.pov);
+                if((f7&&!s_f7_was)||act_toggle_requested()){ toggle_wheel(); if(!s_enabled) act_release(0); }
+                s_f7_was=f7;
+            }
+        }
+        unlock_act();
+    }
     return 0;
 }
 
@@ -286,7 +322,7 @@ const char *wm_dir(void){ return g_dir; }
 int wm_proxy_mode(void){ return g_proxy; }
 void wm_late_install(void){
     if(InterlockedCompareExchange(&g_installed,1,0)!=0) return;
-    if(game_install()){ wm_log("Hooks installed. The wheel is looked for once the game is running.",0); CreateThread(0,0,watchdog,0,0,0); }
+    if(game_install()){ wm_log("Hooks installed. The wheel is looked for once the game is running.",0); g_frame_ms=GetTickCount()-1000; CreateThread(0,0,watchdog,0,0,0); }
     else wm_log("Mod stays off for this exe (see above).",0);
 }
 static DWORD WINAPI proxy_check(void *a){

@@ -73,6 +73,19 @@ void act_update(void *car,unsigned b,unsigned pov){
         M[i].was=d;
     }
 }
+/* on foot (from the mod's background thread): only keys and WheelOnOff - nothing that needs a car */
+void act_update_onfoot(unsigned b,unsigned pov){
+    int i;
+    for(i=0;i<36;i++){
+        int d=down_of(i,b,pov), a=M[i].action, pressed=d&&!M[i].was;
+        if(pressed){ g_last=i<32?i+1:101+(i-32);
+            if(a==A_WHEEL) g_toggle=1;
+            else if(a==A_HORN){ send_key(g_horn_vk,1); M[i].held=g_horn_vk; }
+            else if(a==A_KEY){ send_key(M[i].vk,1); M[i].held=M[i].vk; } }
+        if(!d&&M[i].was&&M[i].held){ send_key(M[i].held,0); M[i].held=0; }
+        M[i].was=d;
+    }
+}
 void act_release(void *car){ int i; for(i=0;i<36;i++){ if(M[i].held){ send_key(M[i].held,0); M[i].held=0; } M[i].was=0; } g_hand=0; if(car) game_release_actions(car); }
 int act_toggle_requested(void){ int t=g_toggle; g_toggle=0; return t; }
 int act_handbrake(void){ return g_hand; }
