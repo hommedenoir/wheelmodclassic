@@ -76,7 +76,7 @@ static int ffb_init_inner(unsigned vid, unsigned pid, HWND hwnd, char *st, unsig
     hr=wm_real_DirectInput8Create(GetModuleHandleA(0),0x0800,&IID_IDirectInput8W,&g_di,0);
     if(hr<0){ say(st,cap,"DirectInput not available",hr); return 0; }
     g_vid=vid; g_pid=pid; g_found=0;
-    { extern volatile int wm_enum_unfiltered; wm_enum_unfiltered=1;   /* our own search must see the wheel */
+    { extern volatile DWORD wm_enum_unfiltered; wm_enum_unfiltered=GetCurrentThreadId();   /* our own search must see the wheel */
       ((fn_enum)VT(g_di,4))(g_di,4 /*GAMECTRL*/,on_device,0,1|0x100 /*ATTACHEDONLY|FORCEFEEDBACK*/);
       wm_enum_unfiltered=0; }
     if(!g_found){ say(st,cap,"this wheel has no force feedback that DirectInput can use",0); release_all(); return 0; }

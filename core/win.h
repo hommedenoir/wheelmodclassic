@@ -70,6 +70,7 @@ __declspec(dllimport) unsigned WINAPI SendInput(unsigned,void*,int);
 __declspec(dllimport) unsigned WINAPI MapVirtualKeyA(unsigned,unsigned);
 __declspec(dllimport) short WINAPI GetAsyncKeyState(int);
 __declspec(dllimport) HMODULE WINAPI LoadLibraryA(const char*);
+__declspec(dllimport) DWORD WINAPI GetCurrentThreadId(void);
 __declspec(dllimport) void* WINAPI GetProcAddress(HMODULE,const char*);
 __declspec(dllimport) unsigned WINAPI GetSystemDirectoryA(char*,unsigned);
 /* the real DirectInput8Create (system dinput8.dll, or the next proxy in the chain): see proxy.c */

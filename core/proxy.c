@@ -43,12 +43,13 @@ long WINAPI wm_real_DirectInput8Create(void *inst, DWORD ver, const GUID *iid, v
 /* ---- hiding the wheel from the GAME's own joystick code ----
    Old GTAs treat any controller as a gamepad: resting pedals look like a stick held over, which pulls the
    camera. We wrap IDirectInput8::EnumDevices (vtable slot 4) of the game's DirectInput object and leave the
-   wheel out of the list, so the game never opens it. Our own code (force feedback) sets wm_enum_unfiltered
+   wheel out of the list, so the game never opens it. Our own searches set wm_enum_unfiltered to THEIR
+   thread ID, so only they see everything: the game's thread is filtered even if it searches at the same moment.
    and still sees everything. The A and W interfaces have separate vtables: up to 2 are wrapped. */
 int wm_hide_device(unsigned vid, unsigned pid, unsigned type);   /* mod.c: 1 = keep it away from the game */
 void wm_note_device(unsigned vid, unsigned pid, unsigned type);  /* mod.c: remember what Windows reported */
 int wm_hide_enabled(void);
-volatile int wm_enum_unfiltered;
+volatile DWORD wm_enum_unfiltered;    /* thread ID of our own unfiltered search, 0 = none */
 typedef int (WINAPI *fn_enumcb)(const unsigned char*,void*);
 typedef long (WINAPI *fn_enum)(void*,DWORD,fn_enumcb,void*,DWORD);
 static struct { void **vt; fn_enum orig; } g_enum[2];
@@ -57,7 +58,7 @@ static int WINAPI enum_filter(const unsigned char *ddi, void *p){
     enum_ctx *c=(enum_ctx*)p; unsigned d1=*(const unsigned*)(ddi+20);     /* guidProduct.Data1 = MAKELONG(VID,PID) */
     unsigned type=*(const unsigned*)(ddi+36);                             /* dwDevType (same offset in A and W) */
     wm_note_device(d1&0xFFFF,d1>>16,type);
-    if(!wm_enum_unfiltered&&wm_hide_device(d1&0xFFFF,d1>>16,type)) return 1;  /* DIENUM_CONTINUE: skip it */
+    if(wm_enum_unfiltered!=GetCurrentThreadId()&&wm_hide_device(d1&0xFFFF,d1>>16,type)) return 1;  /* DIENUM_CONTINUE: skip it */
     return c->cb(ddi,c->ref);
 }
 static long WINAPI enum_hook_k(int k, void *self, DWORD type, fn_enumcb cb, void *ref, DWORD flags){
@@ -88,7 +89,7 @@ static int WINAPI scan_cb(const unsigned char *ddi, void *p){ unsigned d1=*(cons
 int wm_scan_devices(void){
     void *di=0; long hr=wm_real_DirectInput8Create(GetModuleHandleA(0),0x0800,&IID_DI8W,&di,0);
     if(hr<0||!di) return 0;
-    wm_enum_unfiltered=1;
+    wm_enum_unfiltered=GetCurrentThreadId();
     ((fn_enum)((*(void***)di)[4]))(di,4 /*DI8DEVCLASS_GAMECTRL*/,scan_cb,0,1 /*ATTACHEDONLY*/);
     wm_enum_unfiltered=0;
     ((long (WINAPI*)(void*))((*(void***)di)[2]))(di);    /* Release */

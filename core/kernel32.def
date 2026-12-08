@@ -36,3 +36,4 @@ VirtualQuery@12
 LoadLibraryA@4
 GetProcAddress@8
 GetSystemDirectoryA@8
+GetCurrentThreadId@0
