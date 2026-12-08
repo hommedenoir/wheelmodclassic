@@ -359,6 +359,17 @@ BOOL __stdcall DllMain(HMODULE hinst, DWORD reason, void *res){
         wm_log("=== ",WM_GAME.name); wm_log("core " CORE_VERSION " for ",WM_GAME.game_title);
         GetModuleFileNameA(0,exe,sizeof exe); wm_log("Game exe: ",exe);
         wm_log(g_proxy?"Loaded as dinput8.dll (loader mode, game exe untouched)":"Loaded by the patched exe",0);
+        { /* Windows applies compatibility fixes ("shims") to many old games, e.g. pretending to be Windows 98.
+             Those can change how DirectInput and wheel drivers behave inside the game, so say what we see. */
+          DWORD v=GetVersion(); char l[200], t[12]; static const char *shims[]={"AcGenral.dll","AcLayers.dll","AcXtrnal.dll","AcSpecfc.dll","apphelp.dll",0}; int i;
+          u_cpy(l,sizeof l,"Windows version as this game sees it: "); u_dec(t,v&0xFF); u_cat(l,sizeof l,t); u_cat(l,sizeof l,".");
+          u_dec(t,(v>>8)&0xFF); u_cat(l,sizeof l,t); u_cat(l,sizeof l," build "); u_dec(t,(v>>16)&0x7FFF); u_cat(l,sizeof l,t);
+          if(v&0x80000000) u_cat(l,sizeof l," (Windows 9x mode!)");
+          wm_log(l,0);
+          u_cpy(l,sizeof l,"Compatibility modules loaded:");
+          { int any=0; for(i=0;shims[i];i++) if(GetModuleHandleA(shims[i])){ u_cat(l,sizeof l," "); u_cat(l,sizeof l,shims[i]); any=1; }
+            if(!any) u_cat(l,sizeof l," none"); }
+          wm_log(l,0); }
         QueryPerformanceFrequency(&g_qpf); if(!g_qpf) g_qpf=1000;
         load_settings();
         s_btn_up=wm_ini_int("Gearbox","ShiftUpButton",2); s_btn_down=wm_ini_int("Gearbox","ShiftDownButton",1);

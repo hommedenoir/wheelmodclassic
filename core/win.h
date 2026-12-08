@@ -71,6 +71,7 @@ __declspec(dllimport) unsigned WINAPI MapVirtualKeyA(unsigned,unsigned);
 __declspec(dllimport) short WINAPI GetAsyncKeyState(int);
 __declspec(dllimport) HMODULE WINAPI LoadLibraryA(const char*);
 __declspec(dllimport) DWORD WINAPI GetCurrentThreadId(void);
+__declspec(dllimport) DWORD WINAPI GetVersion(void);
 __declspec(dllimport) long WINAPI CoInitializeEx(void*,DWORD);
 __declspec(dllimport) void* WINAPI GetProcAddress(HMODULE,const char*);
 __declspec(dllimport) unsigned WINAPI GetSystemDirectoryA(char*,unsigned);

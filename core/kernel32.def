@@ -37,3 +37,4 @@ LoadLibraryA@4
 GetProcAddress@8
 GetSystemDirectoryA@8
 GetCurrentThreadId@0
+GetVersion@0
