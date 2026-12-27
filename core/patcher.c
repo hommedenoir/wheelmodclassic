@@ -46,7 +46,7 @@ static void loader_install(const char *gamedir){
     }
     if(!CopyFileA(src,px,0)){ sayln("  could not copy the mod in (is the game running?)."); return; }
     say("  installed in loader mode: "); say(WM_DLL_NAME); sayln(" copied in as dinput8.dll.");
-    sayln("  The game exe and its disc check are untouched. To remove: run the patcher with: restore");
+    sayln("  The game exe is untouched. To remove: run the patcher with: restore");
 }
 static void loader_restore(const char *gamedir){
     char px[700], next[700];
@@ -78,7 +78,7 @@ static int do_one(const char*exe,int restore){
     if(!img){ sayln("  could not read the file (is the game running?)."); return 1; }
     prot=wm_protection(img,len);
     if(prot||loader_only){
-        if(prot) sayln(prot==1?"  this exe is protected by SafeDisc (disc version): it will NOT be edited.":"  this exe is protected by SecuROM: it will NOT be edited.");
+        if(prot) sayln("  this is the original disc exe (copy-protected): it will NOT be edited.");
         VirtualFree(img,0,MEM_RELEASE); loader_install(gamedir); return 1; }
     if(wm_is_patched(img,len)){ sayln("  already patched, nothing to do."); }
     else {

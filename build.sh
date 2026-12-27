@@ -16,15 +16,19 @@ for f in core/mod.c core/input.c core/actions.c core/gearbox.c core/forcemodel.c
   o=$O/$(echo $f | tr / _).o; clang $T -I$GD -Icore -c $f -o $o; OBJS="$OBJS $o"; done
 clang $T -I$GD -Icore -include $GD/patcher_cfg.h -c core/pepatch.c -o $O/pepatch.o
 clang $T -I$GD -Icore -c core/patcher.c -o $O/patcher.o
-lld-link /nologo /subsystem:console /entry:start /nodefaultlib /safeseh:no /out:$B/$NAME-Patcher.exe $O/patcher.o $O/pepatch.o $O/core_crt.c.o $O/kernel32.lib
+res/mkres.sh $O/patcher.res $NAME-Patcher.exe "$NAME installer (adds the wheel mod to the game, or removes it)" 1
+lld-link /nologo /subsystem:console /entry:start /nodefaultlib /safeseh:no /manifest:no /out:$B/$NAME-Patcher.exe $O/patcher.res $O/patcher.o $O/pepatch.o $O/core_crt.c.o $O/kernel32.lib
 if [ -n "$GAME" ]; then
-  lld-link /nologo /dll /entry:DllMain /nodefaultlib /safeseh:no /export:WheelMod_Init=_WheelMod_Init@0 \
+  case $G in iii) GT="GTA III";; vc) GT="GTA Vice City";; sa) GT="GTA San Andreas";; gta2) GT="GTA 2";; *) GT="GTA";; esac
+  res/mkres.sh $O/dll.res $NAME.dll "$NAME - steering wheel, pedals and force feedback for $GT" 2
+  lld-link /nologo /dll /manifest:no /entry:DllMain /nodefaultlib /safeseh:no /export:WheelMod_Init=_WheelMod_Init@0 \
     /export:DirectInput8Create=_DirectInput8Create@20 /export:DllCanUnloadNow=_DllCanUnloadNow@0 /export:DllGetClassObject=_DllGetClassObject@12 \
     /export:DllRegisterServer=_DllRegisterServer@0 /export:DllUnregisterServer=_DllUnregisterServer@0 /export:GetdfDIJoystick=_GetdfDIJoystick@0 \
-    /out:$B/$NAME.dll $OBJS $O/kernel32.lib $O/winmm.lib $O/user32.lib $O/ole32.lib
+    /out:$B/$NAME.dll $O/dll.res $OBJS $O/kernel32.lib $O/winmm.lib $O/user32.lib $O/ole32.lib
 fi
 # force feedback helper (same for every game)
 clang $T -Icore -c core/ffbhelper.c -o $O/ffbhelper.o
-lld-link /nologo /subsystem:windows /entry:start /nodefaultlib /safeseh:no /out:$B/WheelModFFB.exe $O/ffbhelper.o $O/core_ffb.c.o $O/core_crt.c.o $O/kernel32.lib $O/user32.lib $O/ole32.lib
+res/mkres.sh $O/ffb.res WheelModFFB.exe "WheelMod force feedback helper (runs while the game runs)" 1
+lld-link /nologo /subsystem:windows /entry:start /nodefaultlib /safeseh:no /manifest:no /out:$B/WheelModFFB.exe $O/ffb.res $O/ffbhelper.o $O/core_ffb.c.o $O/core_crt.c.o $O/kernel32.lib $O/user32.lib $O/ole32.lib
 rm -f $B/*.lib $B/*.exp
 echo "Build OK: $(ls $B)"
