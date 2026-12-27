@@ -7,13 +7,21 @@
 enum { A_NONE, A_HORN, A_HAND, A_WHEEL, A_KEY, A_GAME };    /* A_GAME + i = WM_GAME.actions[i] */
 static struct { int action, vk, held, was; } M[36];          /* 0..31 buttons, 32..35 POV up/right/down/left */
 static int g_horn_vk='H', g_toggle, g_last, g_hand;
+static char g_seen[36];
+static void note_press(int i){
+    static const char *pov[4]={"PovUp","PovRight","PovDown","PovLeft"}; char m[48]; int n=0, v=i+1;
+    if(g_seen[i]) return; g_seen[i]=1;
+    if(i<32){ const char *p="Button"; while(*p) m[n++]=*p++; if(v>=10) m[n++]=(char)('0'+v/10); m[n++]=(char)('0'+v%10); m[n]=0; }
+    else u_cpy(m,48,pov[i-32]);
+    wm_log("Wheel button pressed (first time this session): ",m);
+}
 
 static const struct { const char *n; int vk; } KEYS[]={
  {"Up",0x26},{"Down",0x28},{"Left",0x25},{"Right",0x27},{"Space",0x20},{"Return",0x0D},{"Enter",0x0D},{"Escape",0x1B},{"Esc",0x1B},
  {"Tab",0x09},{"CapsLock",0x14},{"Caps",0x14},{"LShiftKey",0xA0},{"Shift",0xA0},{"LControlKey",0xA2},{"Ctrl",0xA2},{"Alt",0xA4},{"Back",0x08},{"Backspace",0x08},
  {"Insert",0x2D},{"Delete",0x2E},{"Home",0x24},{"End",0x23},{"PageUp",0x21},{"PageDown",0x22},
  {"NumPad0",0x60},{"NumPad1",0x61},{"NumPad2",0x62},{"NumPad3",0x63},{"NumPad4",0x64},{"NumPad5",0x65},{"NumPad6",0x66},{"NumPad7",0x67},{"NumPad8",0x68},{"NumPad9",0x69},
- {"Add",0x6B},{"Subtract",0x6D},{"Multiply",0x6A},{"Divide",0x6F},{"LButton",0x01},{"RButton",0x02},{"WheelUp",0x1001},{"WheelDown",0x1002}};   /* 0x1001/0x1002: mouse wheel, not real VKs */
+ {"Add",0x6B},{"Subtract",0x6D},{"Multiply",0x6A},{"Divide",0x6F},{"LButton",0x01},{"RButton",0x02},{"MButton",0x04},{"WheelUp",0x1001},{"WheelDown",0x1002}};   /* 0x1001/0x1002: mouse wheel, not real VKs */
 static int key_of(const char *s){
     unsigned i; while(*s==' ') s++;
     if(s[0]&&!s[1]){ char c=s[0]; if(c>='a'&&c<='z') c-=32; if((c>='A'&&c<='Z')||(c>='0'&&c<='9')) return c; }
@@ -27,7 +35,7 @@ static void send_key(int vk,int down){
     unsigned in[7]; int i;
     for(i=0;i<7;i++) in[i]=0;
     if(vk==0x1001||vk==0x1002){ if(down){ in[3]=(unsigned)(vk==0x1001?120:-120); in[4]=0x0800u; SendInput(1,in,28); } return; }   /* one wheel notch on press */
-    if(vk==0x01||vk==0x02){ in[0]=0; in[4]=vk==0x01?(down?2u:4u):(down?8u:16u); SendInput(1,in,28); return; }   /* mouse buttons */
+    if(vk==0x01||vk==0x02||vk==0x04){ in[0]=0; in[4]=vk==0x01?(down?2u:4u):vk==0x02?(down?8u:16u):(down?0x20u:0x40u); SendInput(1,in,28); return; }   /* mouse buttons */
     { unsigned sc=MapVirtualKeyA((unsigned)vk,0); if(!sc) return;
       in[0]=1; in[1]=sc<<16; in[2]=8u|(ext(vk)?1u:0u)|(down?0u:2u); SendInput(1,in,28); }
 }
@@ -64,7 +72,7 @@ void act_update(void *car,unsigned b,unsigned pov){
     int i; g_hand=0;
     for(i=0;i<36;i++){
         int d=down_of(i,b,pov), a=M[i].action, pressed=d&&!M[i].was;
-        if(pressed){ g_last=i<32?i+1:101+(i-32);
+        if(pressed){ g_last=i<32?i+1:101+(i-32); note_press(i);
             if(a==A_WHEEL) g_toggle=1;
             else if(a==A_HORN){ send_key(g_horn_vk,1); M[i].held=g_horn_vk; }
             else if(a==A_KEY){ send_key(M[i].vk,1); M[i].held=M[i].vk; } }
@@ -79,7 +87,7 @@ void act_update_onfoot(unsigned b,unsigned pov){
     int i;
     for(i=0;i<36;i++){
         int d=down_of(i,b,pov), a=M[i].action, pressed=d&&!M[i].was;
-        if(pressed){ g_last=i<32?i+1:101+(i-32);
+        if(pressed){ g_last=i<32?i+1:101+(i-32); note_press(i);
             if(a==A_WHEEL) g_toggle=1;
             else if(a==A_HORN){ send_key(g_horn_vk,1); M[i].held=g_horn_vk; }
             else if(a==A_KEY){ send_key(M[i].vk,1); M[i].held=M[i].vk; } }
