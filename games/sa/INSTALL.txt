@@ -18,6 +18,7 @@ WheelModSA.ini appears in the game folder after the first start. Changes count f
 THRUSTMASTER T248 BUTTONS (other wheels: set them in [ButtonMap] in WheelModSA.ini)
 - Paddles: look left / right      - L3: horn
 - Cross: handbrake  - Options: get in/out - PS: change camera
+- D-pad: hydraulics (bounce front/back/left/right; L3 raises/locks them, like on the PS2)
 
 FORCE FEEDBACK STRENGTH
 Force feedback is a matter of taste, like salt and pepper - few people drive at full force.
