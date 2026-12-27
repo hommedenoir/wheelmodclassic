@@ -13,7 +13,7 @@ static const struct { const char *n; int vk; } KEYS[]={
  {"Tab",0x09},{"CapsLock",0x14},{"Caps",0x14},{"LShiftKey",0xA0},{"Shift",0xA0},{"LControlKey",0xA2},{"Ctrl",0xA2},{"Alt",0xA4},{"Back",0x08},{"Backspace",0x08},
  {"Insert",0x2D},{"Delete",0x2E},{"Home",0x24},{"End",0x23},{"PageUp",0x21},{"PageDown",0x22},
  {"NumPad0",0x60},{"NumPad1",0x61},{"NumPad2",0x62},{"NumPad3",0x63},{"NumPad4",0x64},{"NumPad5",0x65},{"NumPad6",0x66},{"NumPad7",0x67},{"NumPad8",0x68},{"NumPad9",0x69},
- {"Add",0x6B},{"Subtract",0x6D},{"Multiply",0x6A},{"Divide",0x6F},{"LButton",0x01},{"RButton",0x02}};
+ {"Add",0x6B},{"Subtract",0x6D},{"Multiply",0x6A},{"Divide",0x6F},{"LButton",0x01},{"RButton",0x02},{"WheelUp",0x1001},{"WheelDown",0x1002}};   /* 0x1001/0x1002: mouse wheel, not real VKs */
 static int key_of(const char *s){
     unsigned i; while(*s==' ') s++;
     if(s[0]&&!s[1]){ char c=s[0]; if(c>='a'&&c<='z') c-=32; if((c>='A'&&c<='Z')||(c>='0'&&c<='9')) return c; }
@@ -26,6 +26,7 @@ static int ext(int vk){ return vk>=0x21&&vk<=0x2E&&vk!=0x2C?1:(vk==0x6F||vk==0xA
 static void send_key(int vk,int down){
     unsigned in[7]; int i;
     for(i=0;i<7;i++) in[i]=0;
+    if(vk==0x1001||vk==0x1002){ if(down){ in[3]=(unsigned)(vk==0x1001?120:-120); in[4]=0x0800u; SendInput(1,in,28); } return; }   /* one wheel notch on press */
     if(vk==0x01||vk==0x02){ in[0]=0; in[4]=vk==0x01?(down?2u:4u):(down?8u:16u); SendInput(1,in,28); return; }   /* mouse buttons */
     { unsigned sc=MapVirtualKeyA((unsigned)vk,0); if(!sc) return;
       in[0]=1; in[1]=sc<<16; in[2]=8u|(ext(vk)?1u:0u)|(down?0u:2u); SendInput(1,in,28); }
