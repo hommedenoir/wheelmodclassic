@@ -35,7 +35,8 @@ int wm_protection(const u8 *img,size_t len){
     pe_t p; u32 i; if(!parse(&p,img,len)) return 0;
     for(i=0;i<p.nsec;i++){ const u8 *n=img+p.secoff+40*i;
         if(n[0]=='s'&&n[1]=='t'&&n[2]=='x'&&n[3]=='t') return 1;
-        if(n[0]=='.'&&n[1]=='s'&&n[2]=='e'&&n[3]=='c'&&n[4]=='u'&&n[5]=='r'&&n[6]=='o'&&n[7]=='m') return 2; }
+        if(n[0]=='.'&&n[1]=='s'&&n[2]=='e'&&n[3]=='c'&&n[4]=='u'&&n[5]=='r'&&n[6]=='o'&&n[7]=='m') return 2;
+        if(n[0]=='.'&&n[1]=='c'&&n[2]=='m'&&n[3]=='s'&&n[4]=='_'&&(n[5]=='t'||n[5]=='d')) return 2; }   /* SecuROM 4-7 (.cms_t/.cms_d) */
     return 0;
 }
 

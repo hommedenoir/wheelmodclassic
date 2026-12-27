@@ -1,0 +1,27 @@
+WheelModVC - steering wheel, pedals and force feedback for GTA Vice City (PC 1.0)
+===========================================================================
+
+INSTALL
+1. Copy WheelModVC.dll, WheelModFFB.exe and WheelModVC-Patcher.exe into the GTA Vice City folder (next to gta-vc.exe).
+   WheelModFFB.exe runs the force feedback in the background while you play and closes with the game.
+2. Double-click WheelModVC-Patcher.exe and press Enter when it is done.
+   - Disc version (SecuROM): the exe is NOT changed. The mod goes in as dinput8.dll.
+   - Other 1.0 exe: the mod is added to gta-vc.exe; the original is kept as gta-vc.exe.wmbak.
+3. Start the game, get in a car and move the wheel or press a pedal: the wheel takes over.
+
+SETTINGS
+WheelModVC.ini appears in the game folder after the first start. Changes count from the next start.
+- F7 switches the wheel on and off while driving.
+- The wheel is hidden from GTA Vice City's own controller code, so the pedals no longer pull the camera.
+- WheelModVC.log says what the mod found. Please send it if something does not work.
+
+FORCE FEEDBACK STRENGTH
+Force feedback is a matter of taste, like salt and pepper - few people drive at full force.
+Two things set how strong it feels:
+- FfbGain in WheelModVC.ini (0..1, default 0.4).
+- Your wheel driver's own sliders. The mod sends everything as a "constant" force, so the
+  "Constant" slider (Thrustmaster Control Panel, Logitech G HUB, ...) scales all of it.
+  These sliders apply to every game. If it feels weak even at FfbGain=1.0, check them first.
+
+REMOVE
+Run: WheelModVC-Patcher.exe restore   (in a command prompt in the game folder)

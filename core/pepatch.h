@@ -14,7 +14,7 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 
 enum { WM_OK = 0, WM_ALREADY = 1, WM_ERR = -1 };
 
-/* Copy-protected exe (SafeDisc: sections "stxt...", SecuROM: ".securom"): must NOT be edited.
+/* Copy-protected exe (SafeDisc: sections "stxt...", SecuROM: ".securom" or ".cms_t"/".cms_d"): must NOT be edited.
    Returns 0 = no protection found, 1 = SafeDisc, 2 = SecuROM. */
 int wm_protection(const u8 *img, size_t len);
 /* Returns 1 if the image already carries our section. */
