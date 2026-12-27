@@ -5,7 +5,7 @@
 #include "game.h"
 
 enum { A_NONE, A_HORN, A_HAND, A_WHEEL, A_KEY, A_GAME };    /* A_GAME + i = WM_GAME.actions[i] */
-static struct { int action, vk, held, was; } M[36];          /* 0..31 buttons, 32..35 POV up/right/down/left */
+static struct { int action, vk, vk2, held, held2, was; } M[36];   /* vk2: second key of a Key:A+B combo */          /* 0..31 buttons, 32..35 POV up/right/down/left */
 static int g_horn_vk='H', g_toggle, g_last, g_hand;
 static char g_seen[36];
 static void note_press(int i){
@@ -41,11 +41,15 @@ static void send_key(int vk,int down){
 }
 static void parse(int idx,const char *t){
     int i;
-    M[idx].action=A_NONE; M[idx].vk=0;
+    M[idx].action=A_NONE; M[idx].vk=0; M[idx].vk2=0;
     if(u_ieq(t,"Horn")) M[idx].action=A_HORN;
     else if(u_ieq(t,"Handbrake")) M[idx].action=A_HAND;
     else if(u_ieq(t,"WheelOnOff")) M[idx].action=A_WHEEL;
-    else if((t[0]=='K'||t[0]=='k')&&(t[1]=='E'||t[1]=='e')&&(t[2]=='Y'||t[2]=='y')&&t[3]==':'){ M[idx].vk=key_of(t+4); if(M[idx].vk) M[idx].action=A_KEY; }
+    else if((t[0]=='K'||t[0]=='k')&&(t[1]=='E'||t[1]=='e')&&(t[2]=='Y'||t[2]=='y')&&t[3]==':'){
+        char a[32]; int j=0; const char *p=t+4;
+        while(*p&&*p!='+'&&j<31) a[j++]=*p++; a[j]=0;              /* Key:Q+E = both keys together */
+        M[idx].vk=key_of(a); M[idx].vk2=(*p=='+'&&p[1])?key_of(p+1):0;
+        if(M[idx].vk) M[idx].action=A_KEY; }
     else if(WM_GAME.actions) for(i=0;WM_GAME.actions[i];i++) if(u_ieq(t,WM_GAME.actions[i])){ M[idx].action=A_GAME+i; break; }
 }
 static void rd(const char *ini,const char *key,const char *def,char *out,int cap){
@@ -75,8 +79,8 @@ void act_update(void *car,unsigned b,unsigned pov){
         if(pressed){ g_last=i<32?i+1:101+(i-32); note_press(i);
             if(a==A_WHEEL) g_toggle=1;
             else if(a==A_HORN){ send_key(g_horn_vk,1); M[i].held=g_horn_vk; }
-            else if(a==A_KEY){ send_key(M[i].vk,1); M[i].held=M[i].vk; } }
-        if(!d&&M[i].was&&M[i].held){ send_key(M[i].held,0); M[i].held=0; }
+            else if(a==A_KEY){ send_key(M[i].vk,1); M[i].held=M[i].vk; if(M[i].vk2){ send_key(M[i].vk2,1); M[i].held2=M[i].vk2; } } }
+        if(!d&&M[i].was&&M[i].held){ send_key(M[i].held,0); M[i].held=0; if(M[i].held2){ send_key(M[i].held2,0); M[i].held2=0; } }
         if(a==A_HAND&&d) g_hand=1;
         if(a>=A_GAME) game_action(car,a-A_GAME,pressed,d);
         M[i].was=d;
@@ -90,12 +94,12 @@ void act_update_onfoot(unsigned b,unsigned pov){
         if(pressed){ g_last=i<32?i+1:101+(i-32); note_press(i);
             if(a==A_WHEEL) g_toggle=1;
             else if(a==A_HORN){ send_key(g_horn_vk,1); M[i].held=g_horn_vk; }
-            else if(a==A_KEY){ send_key(M[i].vk,1); M[i].held=M[i].vk; } }
-        if(!d&&M[i].was&&M[i].held){ send_key(M[i].held,0); M[i].held=0; }
+            else if(a==A_KEY){ send_key(M[i].vk,1); M[i].held=M[i].vk; if(M[i].vk2){ send_key(M[i].vk2,1); M[i].held2=M[i].vk2; } } }
+        if(!d&&M[i].was&&M[i].held){ send_key(M[i].held,0); M[i].held=0; if(M[i].held2){ send_key(M[i].held2,0); M[i].held2=0; } }
         M[i].was=d;
     }
 }
-void act_release(void *car){ int i; for(i=0;i<36;i++){ if(M[i].held){ send_key(M[i].held,0); M[i].held=0; } M[i].was=0; } g_hand=0; if(car) game_release_actions(car); }
+void act_release(void *car){ int i; for(i=0;i<36;i++){ if(M[i].held){ send_key(M[i].held,0); M[i].held=0; } if(M[i].held2){ send_key(M[i].held2,0); M[i].held2=0; } M[i].was=0; } g_hand=0; if(car) game_release_actions(car); }
 int act_toggle_requested(void){ int t=g_toggle; g_toggle=0; return t; }
 int act_handbrake(void){ return g_hand; }
 int act_last_pressed(void){ return g_last; }

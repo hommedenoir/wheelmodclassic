@@ -17,7 +17,7 @@ WheelModSA.ini appears in the game folder after the first start. Changes count f
 
 THRUSTMASTER T248 BUTTONS (other wheels: set them in [ButtonMap] in WheelModSA.ini)
 - Paddles: look left / right (hold one and press L2 for a drive-by)      - L3: horn
-- L2: fire / nitro  - Share: sub-mission  - E+: next radio station
+- L2: fire / nitro  - Share: sub-mission  - E+: next radio station  - R2 / R3: look behind
 - Cross: handbrake  - Options: get in/out - PS: change camera
 - D-pad: hydraulics (bounce front/back/left/right; L3 raises/locks them, like on the PS2)
 
