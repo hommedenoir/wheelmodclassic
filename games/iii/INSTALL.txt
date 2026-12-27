@@ -15,6 +15,11 @@ WheelModIII.ini appears in the game folder after the first start. Changes count 
 - The wheel is hidden from GTA III's own controller code, so the pedals no longer pull the camera.
 - WheelModIII.log says what the mod found. Please send it if something does not work.
 
+THRUSTMASTER T248 BUTTONS (other wheels: set them in [ButtonMap] in WheelModIII.ini)
+- Paddles: look left / right      - L3: horn
+- Cross: handbrake  - Options: get in/out - PS: change camera
+- D-pad left / right: look left / right
+
 FORCE FEEDBACK STRENGTH
 Force feedback is a matter of taste, like salt and pepper - few people drive at full force.
 Two things set how strong it feels:

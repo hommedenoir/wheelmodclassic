@@ -15,6 +15,12 @@ WheelModVC.ini appears in the game folder after the first start. Changes count f
 - The wheel is hidden from GTA Vice City's own controller code, so the pedals no longer pull the camera.
 - WheelModVC.log says what the mod found. Please send it if something does not work.
 
+THRUSTMASTER T248 BUTTONS (other wheels: set them in [ButtonMap] in WheelModVC.ini)
+- Paddles: look left / right (hold one and press L2 for a drive-by)
+- L2: fire          - L3: horn            - Share: sub-mission (taxi, police, ambulance...)
+- Cross: handbrake  - Options: get in/out - PS: change camera
+- D-pad up: next radio station   - D-pad right / left: next / previous weapon
+
 FORCE FEEDBACK STRENGTH
 Force feedback is a matter of taste, like salt and pepper - few people drive at full force.
 Two things set how strong it feels:

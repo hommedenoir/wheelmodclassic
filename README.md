@@ -10,8 +10,8 @@ a patcher makes the game load the mod by itself. No ASI loader, no other mods ne
 |---|---|
 | Shared core (wheel input, force feedback, gearbox, buttons, settings, logs, patcher) | **done, tested** |
 | GTA San Andreas (1.0 US) game layer | waiting for gta_sa.exe |
-| GTA Vice City (1.0) game layer | **first version** (cars: steering, pedals, handbrake, FFB) - not yet tested in the game |
-| GTA III (1.0) game layer | **first version** (steering, pedals, handbrake, FFB) - not yet tested in the game |
+| GTA Vice City (1.0) game layer | **working, tested in the game** (cars: steering, pedals, handbrake, FFB, buttons) - bikes, boats, helicopters later |
+| GTA III (1.0) game layer | **working, tested in the game** (steering, pedals, handbrake, FFB, buttons) |
 | GTA 2 game layer | waiting for gta2.exe |
 
 ## Installing: two modes, the patcher picks
