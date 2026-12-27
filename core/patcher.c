@@ -92,6 +92,9 @@ static int do_one(const char*exe,int restore){
         sayln("  patched. Backup saved as:"); say("  "); sayln(bak);
         VirtualFree(o,0,MEM_RELEASE);
     }
+    { /* the exe now loads the mod itself: a loader-mode dinput8.dll from before would load it a second time */
+      char px[700]; u_cpy(px,sizeof px,gamedir); u_cat(px,sizeof px,"dinput8.dll");
+      if(u_exists(px)&&file_has(px,"WheelMod_Init")){ sayln("  removing the loader-mode dinput8.dll from before (the exe loads the mod now):"); loader_restore(gamedir); } }
     VirtualFree(img,0,MEM_RELEASE);
     /* the game will not start without the DLL next to it */
     u_cpy(dll,sizeof dll,exe); u_dirname(dll); u_cat(dll,sizeof dll,WM_DLL_NAME);

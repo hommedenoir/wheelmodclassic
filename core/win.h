@@ -72,6 +72,7 @@ __declspec(dllimport) short WINAPI GetAsyncKeyState(int);
 __declspec(dllimport) HMODULE WINAPI LoadLibraryA(const char*);
 __declspec(dllimport) DWORD WINAPI GetCurrentThreadId(void);
 __declspec(dllimport) DWORD WINAPI GetVersion(void);
+__declspec(dllimport) HANDLE WINAPI CreateMutexA(void*,BOOL,const char*);
 __declspec(dllimport) HANDLE WINAPI CreateFileMappingA(HANDLE,void*,DWORD,DWORD,DWORD,const char*);
 __declspec(dllimport) HANDLE WINAPI OpenFileMappingA(DWORD,BOOL,const char*);
 __declspec(dllimport) void* WINAPI MapViewOfFile(HANDLE,DWORD,DWORD,DWORD,unsigned long);

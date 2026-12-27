@@ -364,11 +364,11 @@ __declspec(dllexport) int __stdcall WheelMod_Init(void){ return 0; }   /* refere
    1. Patched exe (unprotected exes): the exe imports <name>.dll, hooks go in at once.
    2. Loader mode (protected discs, see proxy.c): we are dinput8.dll; the exe is untouched and the
       hooks go in on the game's first DirectInput call, after the protection has decrypted the code. */
-static int g_proxy; static volatile long g_installed;
+static int g_proxy, g_passive; static volatile long g_installed;
 const char *wm_dir(void){ return g_dir; }
 int wm_proxy_mode(void){ return g_proxy; }
 void wm_late_install(void){
-    if(InterlockedCompareExchange(&g_installed,1,0)!=0) return;
+    if(g_passive||InterlockedCompareExchange(&g_installed,1,0)!=0) return;
     if(game_install()){ wm_log("Hooks installed. The wheel is looked for once the game is running.",0); g_frame_ms=GetTickCount()-1000; CreateThread(0,0,watchdog,0,0,0); if(C.ffb_on) CreateThread(0,0,ffb_thread,0,0,0); }
     else wm_log("Mod stays off for this exe (see above).",0);
 }
@@ -391,6 +391,12 @@ BOOL __stdcall DllMain(HMODULE hinst, DWORD reason, void *res){
         wm_log("=== ",WM_GAME.name); wm_log("core " CORE_VERSION " for ",WM_GAME.game_title);
         GetModuleFileNameA(0,exe,sizeof exe); wm_log("Game exe: ",exe);
         wm_log(g_proxy?"Loaded as dinput8.dll (loader mode, game exe untouched)":"Loaded by the patched exe",0);
+        { /* the mod installed both ways (patched exe AND dinput8.dll): only the first copy may run */
+          char mx[64], t[12]; u_cpy(mx,sizeof mx,"Local\\WheelMod_"); u_dec(t,GetCurrentProcessId()); u_cat(mx,sizeof mx,t);
+          if(CreateMutexA(0,0,mx)&&GetLastError()==183 /*ERROR_ALREADY_EXISTS*/){
+              g_passive=1;
+              wm_log("A second copy of the mod was loaded (installed both ways?) - this copy stays off. Run the patcher again to clean up.",0);
+              return 1; } }
         { /* Windows applies compatibility fixes ("shims") to many old games, e.g. pretending to be Windows 98.
              Those can change how DirectInput and wheel drivers behave inside the game, so say what we see. */
           DWORD v=GetVersion(); char l[200], t[12]; static const char *shims[]={"AcGenral.dll","AcLayers.dll","AcXtrnal.dll","AcSpecfc.dll","apphelp.dll",0}; int i;

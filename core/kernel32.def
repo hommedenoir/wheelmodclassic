@@ -46,3 +46,4 @@ OpenProcess@12
 WaitForSingleObject@8
 SetEnvironmentVariableA@8
 GetEnvironmentVariableA@12
+CreateMutexA@12
