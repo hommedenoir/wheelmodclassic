@@ -1,0 +1,31 @@
+WheelModSA - steering wheel, pedals and force feedback for GTA San Andreas (PC 1.0, US or EU)
+===========================================================================
+
+INSTALL
+1. Copy WheelModSA.dll, WheelModFFB.exe and WheelModSA-Patcher.exe into the GTA San Andreas folder (next to gta_sa.exe).
+   WheelModFFB.exe runs the force feedback in the background while you play and closes with the game.
+2. Double-click WheelModSA-Patcher.exe and press Enter when it is done.
+   - Disc version (SecuROM): the exe is NOT changed. The mod goes in as dinput8.dll.
+   - Other 1.0 exe: the mod is added to gta_sa.exe; the original is kept as gta_sa.exe.wmbak.
+3. Start the game, get in a car and move the wheel or press a pedal: the wheel takes over.
+
+SETTINGS
+WheelModSA.ini appears in the game folder after the first start. Changes count from the next start.
+- F7 switches the wheel on and off while driving.
+- The wheel is hidden from GTA San Andreas's own controller code, so the pedals no longer pull the camera.
+- WheelModSA.log says what the mod found. Please send it if something does not work.
+
+THRUSTMASTER T248 BUTTONS (other wheels: set them in [ButtonMap] in WheelModSA.ini)
+- Paddles: look left / right      - L3: horn
+- Cross: handbrake  - Options: get in/out - PS: change camera
+
+FORCE FEEDBACK STRENGTH
+Force feedback is a matter of taste, like salt and pepper - few people drive at full force.
+Two things set how strong it feels:
+- FfbGain in WheelModSA.ini (0..1, default 0.4).
+- Your wheel driver's own sliders. The mod sends everything as a "constant" force, so the
+  "Constant" slider (Thrustmaster Control Panel, Logitech G HUB, ...) scales all of it.
+  These sliders apply to every game. If it feels weak even at FfbGain=1.0, check them first.
+
+REMOVE
+Run: WheelModSA-Patcher.exe restore   (in a command prompt in the game folder)
