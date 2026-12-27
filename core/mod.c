@@ -411,6 +411,7 @@ BOOL __stdcall DllMain(HMODULE hinst, DWORD reason, void *res){
         QueryPerformanceFrequency(&g_qpf); if(!g_qpf) g_qpf=1000;
         load_settings();
         s_btn_up=wm_ini_int("Gearbox","ShiftUpButton",2); s_btn_down=wm_ini_int("Gearbox","ShiftDownButton",1);
+        if(GC.sequential){ unsigned m=0; if(s_btn_up>=1&&s_btn_up<=32) m|=1u<<(s_btn_up-1); if(s_btn_down>=1&&s_btn_down<=32) m|=1u<<(s_btn_down-1); act_set_shift_buttons(m); }
         gb_reset(&G); fm_reset();
         if(!g_proxy){ if(C.hide) redirect_dinput_import(); wm_late_install(); }
         else CreateThread(0,0,proxy_check,0,0,0);

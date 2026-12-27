@@ -6,6 +6,7 @@
 void act_load(const char *ini, int is_t248);
 /* every frame while driving: buttons = 32-bit mask, pov = hundredths of a degree (0xFFFF = centred) */
 void act_update(void *car, unsigned buttons, unsigned pov);
+void act_set_shift_buttons(unsigned mask);   /* bit n = button n+1: paddles used for shifting do nothing else in the car */
 void act_check_toggle(unsigned buttons, unsigned pov);   /* while the wheel is off: only WheelOnOff */
 void act_update_onfoot(unsigned buttons, unsigned pov);   /* keys and WheelOnOff only */
 void act_release(void *car);

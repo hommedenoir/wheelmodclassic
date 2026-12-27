@@ -72,10 +72,12 @@ static int down_of(int i,unsigned b,unsigned pov){ return i<32?(int)((b>>i)&1):p
 void act_check_toggle(unsigned b,unsigned pov){
     int i; for(i=0;i<36;i++){ int d=down_of(i,b,pov); if(d&&!M[i].was&&M[i].action==A_WHEEL) g_toggle=1; M[i].was=d; }
 }
+static unsigned g_skip;   /* buttons that shift gears in the car: they do nothing else there */
+void act_set_shift_buttons(unsigned mask){ g_skip=mask; }
 void act_update(void *car,unsigned b,unsigned pov){
     int i; g_hand=0;
     for(i=0;i<36;i++){
-        int d=down_of(i,b,pov), a=M[i].action, pressed=d&&!M[i].was;
+        int d=(i<32&&(g_skip>>i&1u))?0:down_of(i,b,pov), a=M[i].action, pressed=d&&!M[i].was;
         if(pressed){ g_last=i<32?i+1:101+(i-32); note_press(i);
             if(a==A_WHEEL) g_toggle=1;
             else if(a==A_HORN){ send_key(g_horn_vk,1); M[i].held=g_horn_vk; }
