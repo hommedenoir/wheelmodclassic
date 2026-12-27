@@ -10,4 +10,4 @@ const wm_game_info WM_GAME={ "WheelModVC", "GTA Vice City (1.0)", ACTIONS, T248,
 "; Vice City shifts by itself, so the paddles are free: by default they look left/right (Q/E).\r\n"
 "; T248 defaults: paddles = look left/right (Q/E), Cross = Handbrake, L3 = Horn, Options = get in/out (F),\r\n"
 ";                PS = camera (V), D-pad left/right = look left/right (Q/E).\r\n"
-"; Check these keys against the game's own controls menu if something does nothing.\r\n", 0, "CapsLock" };
+"; Check these keys against the game's own controls menu if something does nothing.\r\n", 0, "Shift" };  /* VC: horn = Left Shift; Caps Lock is sub-mission there */
